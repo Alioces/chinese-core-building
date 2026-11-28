@@ -43,7 +43,8 @@ public final class ChineseCoreBuildingEntities {
                         ChineseCoreBuildingBlocks.weight_limit,
                         ChineseCoreBuildingBlocks.height_limit,
                         ChineseCoreBuildingBlocks.axle_weight_limit,
-                        ChineseCoreBuildingBlocks.km_h_and_no_entry
+                        ChineseCoreBuildingBlocks.km_h_and_no_entry,
+                        ChineseCoreBuildingBlocks.bus_stop_sign
                 ).build()
         );
     }
