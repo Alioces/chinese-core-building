@@ -1,0 +1,131 @@
+{
+	"format_version": "1.9.0",
+	"credit": "Made with Blockbench",
+	"texture_size": [32, 32],
+	"textures": {
+		"2": "fire_hydrant_bollard",
+		"particle": "fire_hydrant_bollard"
+	},
+	"elements": [
+		{
+			"name": "bone",
+			"from": [3, 2, 1],
+			"to": [13, 4, 3],
+			"rotation": {"angle": 0, "axis": "y", "origin": [8, 0, 8]},
+			"faces": {
+				"north": {"uv": [2, 0, 7, 1], "texture": "#2"},
+				"east": {"uv": [4, 5, 5, 6], "texture": "#2"},
+				"south": {"uv": [2, 0, 7, 1], "texture": "#2"},
+				"west": {"uv": [4, 5, 5, 6], "texture": "#2"},
+				"up": {"uv": [7, 2, 2, 1], "texture": "#2"},
+				"down": {"uv": [7, 2, 2, 3], "texture": "#2"}
+			}
+		},
+		{
+			"name": "bone",
+			"from": [1, 0, 1],
+			"to": [3, 14, 3],
+			"rotation": {"angle": 0, "axis": "y", "origin": [8, 0, 8]},
+			"faces": {
+				"north": {"uv": [0, 0, 1, 7], "texture": "#2"},
+				"east": {"uv": [1, 0, 2, 7], "texture": "#2"},
+				"south": {"uv": [2, 0, 1, 7], "texture": "#2"},
+				"west": {"uv": [1, 0, 0, 7], "texture": "#2"},
+				"up": {"uv": [6, 6, 5, 5], "texture": "#2"},
+				"down": {"uv": [5, 6, 4, 7], "texture": "#2"}
+			}
+		},
+		{
+			"name": "bone",
+			"from": [13, 0, 1],
+			"to": [15, 14, 3],
+			"rotation": {"angle": 0, "axis": "y", "origin": [8, 0, 8]},
+			"faces": {
+				"north": {"uv": [1, 0, 0, 7], "texture": "#2"},
+				"east": {"uv": [0, 0, 1, 7], "texture": "#2"},
+				"south": {"uv": [1, 0, 2, 7], "texture": "#2"},
+				"west": {"uv": [2, 0, 1, 7], "texture": "#2"},
+				"up": {"uv": [5, 6, 6, 5], "texture": "#2"},
+				"down": {"uv": [4, 6, 5, 7], "texture": "#2"}
+			}
+		},
+		{
+			"name": "bone",
+			"from": [13, 0, 13],
+			"to": [15, 14, 15],
+			"rotation": {"angle": 0, "axis": "y", "origin": [8, 0, 8]},
+			"faces": {
+				"north": {"uv": [2, 0, 1, 7], "texture": "#2"},
+				"east": {"uv": [1, 0, 0, 7], "texture": "#2"},
+				"south": {"uv": [0, 0, 1, 7], "texture": "#2"},
+				"west": {"uv": [1, 0, 2, 7], "texture": "#2"},
+				"up": {"uv": [5, 5, 6, 6], "texture": "#2"},
+				"down": {"uv": [4, 7, 5, 6], "texture": "#2"}
+			}
+		},
+		{
+			"name": "bone",
+			"from": [1, 0, 13],
+			"to": [3, 14, 15],
+			"rotation": {"angle": 0, "axis": "y", "origin": [8, 0, 8]},
+			"faces": {
+				"north": {"uv": [1, 0, 2, 7], "texture": "#2"},
+				"east": {"uv": [2, 0, 1, 7], "texture": "#2"},
+				"south": {"uv": [1, 0, 0, 7], "texture": "#2"},
+				"west": {"uv": [0, 0, 1, 7], "texture": "#2"},
+				"up": {"uv": [6, 5, 5, 6], "texture": "#2"},
+				"down": {"uv": [5, 7, 4, 6], "texture": "#2"}
+			}
+		},
+		{
+			"name": "bone",
+			"from": [1, 12, 3],
+			"to": [3, 14, 13],
+			"rotation": {"angle": 0, "axis": "y", "origin": [8, 0, 8]},
+			"faces": {
+				"north": {"uv": [4, 5, 5, 6], "texture": "#2"},
+				"east": {"uv": [2, 3, 7, 4], "texture": "#2"},
+				"south": {"uv": [4, 5, 5, 6], "texture": "#2"},
+				"west": {"uv": [2, 4, 7, 5], "texture": "#2"},
+				"up": {"uv": [3, 10, 2, 5], "texture": "#2"},
+				"down": {"uv": [4, 5, 3, 10], "texture": "#2"}
+			}
+		},
+		{
+			"name": "bone",
+			"from": [13, 12, 3],
+			"to": [15, 14, 13],
+			"rotation": {"angle": 0, "axis": "y", "origin": [8, 0, 8]},
+			"faces": {
+				"north": {"uv": [5, 5, 4, 6], "texture": "#2"},
+				"east": {"uv": [7, 4, 2, 5], "texture": "#2"},
+				"south": {"uv": [5, 5, 4, 6], "texture": "#2"},
+				"west": {"uv": [7, 3, 2, 4], "texture": "#2"},
+				"up": {"uv": [2, 10, 3, 5], "texture": "#2"},
+				"down": {"uv": [3, 5, 4, 10], "texture": "#2"}
+			}
+		},
+		{
+			"name": "bone",
+			"from": [3, 2, 13],
+			"to": [13, 4, 15],
+			"rotation": {"angle": 0, "axis": "y", "origin": [8, 0, 8]},
+			"faces": {
+				"north": {"uv": [2, 0, 7, 1], "texture": "#2"},
+				"east": {"uv": [4, 5, 5, 6], "texture": "#2"},
+				"south": {"uv": [2, 0, 7, 1], "texture": "#2"},
+				"west": {"uv": [4, 5, 5, 6], "texture": "#2"},
+				"up": {"uv": [2, 2, 7, 1], "texture": "#2"},
+				"down": {"uv": [2, 2, 7, 3], "texture": "#2"}
+			}
+		}
+	],
+	"groups": [
+		{
+			"name": "bone",
+			"origin": [0, 0, 0],
+			"color": 0,
+			"children": [0, 1, 2, 3, 4, 5, 6, 7]
+		}
+	]
+}
