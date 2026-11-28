@@ -37,11 +37,12 @@ loom {
 	}
 }
 
-sourceSets {
-	main {
-		resources {
-			srcDir("src/main/generated")
-		}
+// 数据生成：为 fabric-datagen 入口（位于 client 源集）注册 runDatagen 任务。
+// client = true 使 datagen 运行时包含 client 源集，否则 splitEnvironmentSourceSets
+// 分离出的 client 代码无法被 datagen 入口扫描到。
+fabricApi {
+	configureDataGeneration {
+		client = true
 	}
 }
 
