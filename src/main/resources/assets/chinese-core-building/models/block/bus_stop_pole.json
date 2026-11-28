@@ -1,105 +1,31 @@
 {
-  "format_version": "1.9.0",
-  "credit": "Made with Blockbench",
-  "texture_size": [
-    64,
-    64
-  ],
-  "textures": {
-    "2": "chinese-core-building:block/bus_stop_pole02",
-    "particle": "chinese-core-building:block/bus_stop_pole02"
-  },
-  "elements": [
-    {
-      "from": [
-        4,
-        0,
-        4
-      ],
-      "to": [
-        12,
-        16,
-        12
-      ],
-      "rotation": {
-        "angle": 0,
-        "axis": "y",
-        "origin": [
-          7,
-          0,
-          7
-        ]
-      },
-      "faces": {
-        "north": {
-          "uv": [
-            0,
-            0,
-            2,
-            4
-          ],
-          "texture": "#2"
-        },
-        "east": {
-          "uv": [
-            2,
-            0,
-            4,
-            4
-          ],
-          "texture": "#2"
-        },
-        "south": {
-          "uv": [
-            0,
-            4,
-            2,
-            8
-          ],
-          "texture": "#2"
-        },
-        "west": {
-          "uv": [
-            4,
-            0,
-            6,
-            4
-          ],
-          "texture": "#2"
-        },
-        "up": {
-          "uv": [
-            6,
-            6,
-            4,
-            4
-          ],
-          "texture": "#2"
-        },
-        "down": {
-          "uv": [
-            8,
-            0,
-            6,
-            2
-          ],
-          "texture": "#2"
-        }
-      }
-    }
-  ],
-  "groups": [
-    {
-      "name": "group",
-      "origin": [
-        7,
-        0,
-        7
-      ],
-      "color": 0,
-      "children": [
-        0
-      ]
-    }
-  ]
+	"format_version": "1.9.0",
+	"credit": "Made with Blockbench",
+	"texture_size": [64, 64],
+	"textures": {
+		"2": "bus_stop_pole02"
+	},
+	"elements": [
+		{
+			"from": [4, 0, 4],
+			"to": [12, 16, 12],
+			"rotation": {"angle": 0, "axis": "y", "origin": [7, 0, 7]},
+			"faces": {
+				"north": {"uv": [0, 0, 2, 4], "texture": "#2"},
+				"east": {"uv": [2, 0, 4, 4], "texture": "#2"},
+				"south": {"uv": [0, 4, 2, 8], "texture": "#2"},
+				"west": {"uv": [4, 0, 6, 4], "texture": "#2"},
+				"up": {"uv": [6, 6, 4, 4], "texture": "#2"},
+				"down": {"uv": [8, 0, 6, 2], "texture": "#2"}
+			}
+		}
+	],
+	"groups": [
+		{
+			"name": "group",
+			"origin": [7, 0, 7],
+			"color": 0,
+			"children": [0]
+		}
+	]
 }
