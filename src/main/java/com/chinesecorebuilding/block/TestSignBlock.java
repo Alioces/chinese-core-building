@@ -29,7 +29,7 @@ import net.minecraft.world.BlockView;
  * 文字方块测试实现。
  * <p>
  * 验证公共文字功能基础设施的完整工作流程：文字渲染、交互和 GUI 编辑。
- * 纯 invisible 方块：fullCube 选中框，无碰撞，无实体模型，文字渲染完全由 SignBlockRenderer 负责。
+ * 纯 invisible 方块：fullCube 选中框，无碰撞，无实体模型，文字渲染完全由 TextBlockRenderer 负责。
  * 没有方向偏移、没有边界框位移——文字位置完全由 TextLine.position 字段决定。
  * </p>
  * <p>

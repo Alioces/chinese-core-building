@@ -3,6 +3,7 @@ package com.chinesecorebuilding.block;
 import com.chinesecorebuilding.ChineseCoreBuildingMod;
 import com.chinesecorebuilding.block.roadSigns.RoadSignsBlock;
 import com.chinesecorebuilding.block.roadSigns.SingleLineRoadSignBlock;
+import com.chinesecorebuilding.block.street.*;
 import net.fabricmc.fabric.api.object.builder.v1.block.FabricBlockSettings;
 import net.minecraft.block.Block;
 import net.minecraft.item.BlockItem;
@@ -195,6 +196,52 @@ public class ChineseCoreBuildingBlocks {
     public static final Block width_limit = register("width_limit", new SingleLineRoadSignBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
     /** 减速让行标志 */
     public static final Block yield = register("yield", new RoadSignsBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+
+    // ==================== 街道设施（StreetBlocks） ====================
+
+    // ------ 地面装饰 ------
+    /** 植草砖 */
+    public static final Block grass_paver01 = register("grass_paver01", new GrassPaverBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+    /** 井盖01 */
+    public static final Block manhole_cover01 = register("manhole_cover01", new ManholeCoverBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+    /** 井盖02 */
+    public static final Block manhole_cover02 = register("manhole_cover02", new ManholeCoverBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+    /** 井盖03 */
+    public static final Block manhole_cover03 = register("manhole_cover03", new ManholeCoverBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+    /** 盲道01 */
+    public static final Block tactile_paving_tile01 = register("tactile_paving_tile01", new TactilePavingBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+    /** 盲道02 */
+    public static final Block tactile_paving_tile02 = register("tactile_paving_tile02", new TactilePavingBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+
+    // ------ 道路边缘 -------
+    /** 马路牙子 */
+    public static final Block curb = register("curb", new CurbBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+
+    // ------ 建筑附着 ------
+    /** 门牌号 */
+    public static final Block door_plate = register("door_plate", new DoorPlateBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+
+    // ------ 公交站设施 ------
+    /** 公交站牌（支持多行文字编辑） */
+    public static final Block bus_stop_sign = register("bus_stop_sign", new BusStopSignBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+    /** 公交站公告牌 */
+    public static final Block bus_stop_notice_board = register("bus_stop_notice_board", new BusStopNoticeBoardBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+    /** 公交站顶棚（Z轴偏移-16） */
+    public static final Block bus_stop_roof = register("bus_stop_roof", new BusStopRoofBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+    /** 公交站顶棚支架（Z轴偏移-16） */
+    public static final Block bus_stop_roof_bracket = register("bus_stop_roof_bracket", new BusStopRoofBracketBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+    /** 公交站柱（轴向左右连接，无中间段变体） */
+    public static final Block bus_stop_pole = register("bus_stop_pole", new BusStopPoleBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+
+    // ------ 长椅（轴向左右连接） ------
+    /** 长椅01（可首尾相连） */
+    public static final Block bench01 = register("bench01", new BenchBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+    /** 长椅02（可首尾相连） */
+    public static final Block bench02 = register("bench02", new BenchBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+    /** 长椅03（可首尾相连） */
+    public static final Block bench03 = register("bench03", new BenchBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+    /** 长椅04（独立长椅，无连接特性） */
+    public static final Block bench04 = register("bench04", new Bench04Block(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
 
     // ==================== 测试方块 ====================
 

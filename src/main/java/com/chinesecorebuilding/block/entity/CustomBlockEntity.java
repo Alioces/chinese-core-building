@@ -27,8 +27,8 @@ import org.jetbrains.annotations.Nullable;
  * <h3>继承层次</h3>
  * <pre>
  * BlockEntity (Minecraft)
- *   └── ModBlockEntity
- *         ├── SignBlockEntity        — 可编辑文字层
+ *   └── CustomBlockEntity
+ *         ├── TextBlockEntity        — 可编辑文字层
  *         └── 未来的 XXXBlockEntity  — 其他功能方块实体
  * </pre>
  *

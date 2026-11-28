@@ -19,9 +19,9 @@ import java.util.List;
  * 本接口是公共文字功能基础设施的核心，任何需要文字渲染功能的方块都应实现此接口。
  * 实现后，方块将自动获得：
  * <ul>
- *   <li>文字层的渲染能力（由 {@link SignBlockRenderer} 负责）</li>
+ *   <li>文字层的渲染能力（由 {@code TextBlockRenderer} 负责）</li>
  *   <li>GUI 编辑能力（由 {@link GuiInteractive} 配合使用）</li>
- *   <li>网络同步能力（由 {@link SignBlockTextService} 负责）</li>
+ *   <li>网络同步能力（由 {@link com.chinesecorebuilding.network.TextBlockService} 负责）</li>
  * </ul>
  * </p>
  *
@@ -31,7 +31,7 @@ import java.util.List;
  *   └─ Directional       → 特化为 4 方向  → RotationBakedModel 读取
  * Offset                 → 声明偏移能力   → OffsetBakedModel 读取
  * Layered                → 声明渲染层类型 → 渲染管线读取
- * <b>SignTextProvider</b> → 声明文字层     → SignBlockRenderer 读取
+ * <b>SignTextProvider</b> → 声明文字层     → TextBlockRenderer 读取
  * </pre>
  *
  * <h3>扩展方式（开闭原则）</h3>
@@ -68,7 +68,7 @@ public interface SignTextProvider extends ModelBakeDecorator {
      *
      * @param world 世界对象
      * @param pos   方块位置
-     * @return 匹配的 SignBlockEntity，或 null（位置为空、类型不符、世界为 null）
+     * @return 匹配的 TextBlockEntity，或 null（位置为空、类型不符、世界为 null）
      */
     default TextBlockEntity getSignEntity(World world, BlockPos pos) {
         if (world == null || pos == null) return null;
@@ -80,7 +80,7 @@ public interface SignTextProvider extends ModelBakeDecorator {
     }
 
     /**
-     * 获取指定位置 SignBlockEntity 的所有文字行。
+     * 获取指定位置 TextBlockEntity 的所有文字行。
      *
      * @param world 世界对象
      * @param pos   方块位置
@@ -92,7 +92,7 @@ public interface SignTextProvider extends ModelBakeDecorator {
     }
 
     /**
-     * 获取指定位置 SignBlockEntity 的文字行数量。
+     * 获取指定位置 TextBlockEntity 的文字行数量。
      *
      * @param world 世界对象
      * @param pos   方块位置

@@ -129,6 +129,40 @@ public class ChineseCoreBuildingGroups {
     );
 
     /**
+     * 道路设施物品组。
+     * <p>
+     * 在创造模式物品栏中显示为一个独立标签页，包含所有街道常见设施方块。
+     * </p>
+     * <ul>
+     *     <li>图标：马路牙子方块 ({@link ChineseCoreBuildingBlocks#curb})</li>
+     *     <li>显示名称：翻译键 {@code itemGroup.chinese-core-building.group.street}</li>
+     *     <li>内容：植草砖、井盖、盲道、马路牙子、门牌号、公交站设施</li>
+     * </ul>
+     */
+    public static final ItemGroup STREET_GROUP = Registry.register(
+            Registries.ITEM_GROUP,
+            id("street_group"),
+            FabricItemGroup.builder()
+                    .icon(() -> new ItemStack(ChineseCoreBuildingBlocks.curb))
+                    .displayName(Text.translatable(MOD_GROUP + "street"))
+                    .entries((context, entries) -> {
+                        entries.add(ChineseCoreBuildingBlocks.grass_paver01.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.manhole_cover01.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.manhole_cover02.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.manhole_cover03.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.tactile_paving_tile01.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.tactile_paving_tile02.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.curb.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.door_plate.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.bus_stop_sign.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.bus_stop_notice_board.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.bus_stop_roof.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.bus_stop_roof_bracket.asItem());
+                    })
+                    .build()
+    );
+
+    /**
      * 测试方块物品组。
      * <p>
      * 在创造模式物品栏中显示为一个独立标签页，包含所有测试/功能验证方块。

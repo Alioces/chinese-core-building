@@ -18,6 +18,7 @@ import net.minecraft.data.client.BlockStateVariant;
 import net.minecraft.data.client.ItemModelGenerator;
 import net.minecraft.data.client.MultipartBlockStateSupplier;
 import net.minecraft.data.client.VariantSettings;
+import net.minecraft.data.client.VariantsBlockStateSupplier;
 import net.minecraft.data.client.When;
 import net.minecraft.registry.Registries;
 import net.minecraft.state.property.IntProperty;
@@ -123,22 +124,29 @@ public class CustomBlockModelProvider extends FabricModelProvider {
 	 * @param block     CustomBlock 实例
 	 */
 	private void generateCustomBlock(BlockStateModelGenerator generator, Block block) {
-		// 根据方块类型生成 blockstate（检查顺序：Directional > Axial > Rotatable）
+		Identifier blockId = Registries.BLOCK.getId(block);
+
+		// 生成 blockstate（跳过 resources 中已手写 blockstate 的方块）
+		// 检查顺序：Directional > Axial > Rotatable
 		// Directional（4 方向）和 Axial（2 轴向）都是 Rotatable 的子接口，
 		// 必须先检查特化类型再检查基接口 Rotatable
-		if (block instanceof Directional) {
-			generateDirectionalBlockstate(generator, block);
-		} else if (block instanceof Axial) {
-			generateAxialBlockstate(generator, block);
-		} else if (block instanceof Rotatable) {
-			generateRotatableBlockstate(generator, block);
-		} else {
-			generateSimpleBlockstate(generator, block);
+		if (!hasExistingBlockstate(blockId)) {
+			if (block instanceof Directional) {
+				generateDirectionalBlockstate(generator, block);
+			} else if (block instanceof Axial) {
+				generateAxialBlockstate(generator, block);
+			} else if (block instanceof Rotatable) {
+				generateRotatableBlockstate(generator, block);
+			} else {
+				generateSimpleBlockstate(generator, block);
+			}
 		}
 
-		// 注册基础物品模型：parent 到方块模型
+		// 注册基础物品模型：parent 到方块模型（跳过 resources 中已手写的物品模型）
 		Identifier blockModelId = createBlockModelId(block);
-		generator.registerParentedItemModel(block, blockModelId);
+		if (!hasExistingItemModel(blockId)) {
+			generator.registerParentedItemModel(block, blockModelId);
+		}
 
 		// 处理方块模型纹理：补全命名空间 + 注入粒子纹理
 		processBlockModelTextures(block);
@@ -215,10 +223,19 @@ public class CustomBlockModelProvider extends FabricModelProvider {
 	 * 为普通 {@link CustomBlock} 生成简单 blockstate。
 	 * <p>
 	 * 使用 variants 格式，单变体指向方块模型。
+	 * 通过 {@code generator.blockStateCollector} 交 Fabric API 统一写入，
+	 * 避免手动 {@code Files.writeString} 因 Pack 上下文路径解析不一致导致文件丢失。
 	 * </p>
 	 */
 	private void generateSimpleBlockstate(BlockStateModelGenerator generator, Block block) {
-		generator.registerSimpleCubeAll(block);
+		Identifier modelId = createBlockModelId(block);
+
+		generator.blockStateCollector.accept(
+			VariantsBlockStateSupplier.create(
+				block,
+				BlockStateVariant.create().put(VariantSettings.MODEL, modelId)
+			)
+		);
 	}
 
 	// ==================== 工具方法 ====================
@@ -232,6 +249,49 @@ public class CustomBlockModelProvider extends FabricModelProvider {
 	private Identifier createBlockModelId(Block block) {
 		Identifier blockId = Registries.BLOCK.getId(block);
 		return new Identifier(blockId.getNamespace(), "block/" + blockId.getPath());
+	}
+
+	/**
+	 * 检查 {@code src/main/resources} 中是否已存在该方块的物品模型。
+	 * <p>
+	 * 若 resources 中已手工放置了物品模型 JSON，则 datagen 不应重复生成，
+	 * 否则会在 {@code processResources} 任务中触发 duplicate entry 错误。
+	 * </p>
+	 *
+	 * @param blockId 方块注册表 Identifier
+	 * @return 若物品模型 JSON 已存在返回 {@code true}
+	 */
+	private boolean hasExistingItemModel(Identifier blockId) {
+		Path generatedRoot = dataOutput.resolvePath(DataOutput.OutputType.RESOURCE_PACK);
+		Path projectRoot = generatedRoot.getParent().getParent().getParent().getParent();
+
+		Path itemModelPath = projectRoot
+			.resolve("src").resolve("main").resolve("resources").resolve("assets")
+			.resolve(blockId.getNamespace())
+			.resolve("models")
+			.resolve("item")
+			.resolve(blockId.getPath() + ".json");
+
+		return Files.exists(itemModelPath);
+	}
+
+	/**
+	 * 检查 {@code src/main/resources} 中是否已存在该方块的 blockstate。
+	 *
+	 * @param blockId 方块注册表 Identifier
+	 * @return 若 blockstate JSON 已存在返回 {@code true}
+	 */
+	private boolean hasExistingBlockstate(Identifier blockId) {
+		Path generatedRoot = dataOutput.resolvePath(DataOutput.OutputType.RESOURCE_PACK);
+		Path projectRoot = generatedRoot.getParent().getParent().getParent().getParent();
+
+		Path blockstatePath = projectRoot
+			.resolve("src").resolve("main").resolve("resources").resolve("assets")
+			.resolve(blockId.getNamespace())
+			.resolve("blockstates")
+			.resolve(blockId.getPath() + ".json");
+
+		return Files.exists(blockstatePath);
 	}
 
 	// ==================== 方块模型纹理处理 ====================

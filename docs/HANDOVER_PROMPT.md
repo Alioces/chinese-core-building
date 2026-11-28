@@ -21,11 +21,21 @@ ChineseCoreBuildingMod.MOD_ID = "chinese-core-building"
 ```jsonc
 // fabric.mod.json
 {
-  "main":   "com.chinesecorebuilding.ChineseCoreBuildingMod",    // 服务端 + 数据端
+  "main":   "com.chinesecorebuilding.ChineseCoreBuildingMod",    // 服务端
   "client": "com.chinesecorebuilding.client.ChineseCoreBuildingClient", // 客户端
-  "fabric-datagen": "..." // 数据生成
+  "fabric-datagen": "com.chinesecorebuilding.client.ChineseCoreBuildingDataGenerator" // 数据生成
 }
 ```
+
+> 数据生成需要在 `build.gradle` 中开启：
+> ```gradle
+> fabricApi {
+>     configureDataGeneration {
+>         client = true  // datagen 入口位于 client 源集，需显式开启
+>     }
+> }
+> ```
+> 运行 `gradlew runDatagen` 生成资源到 `src/main/generated`。
 
 ---
 
@@ -136,6 +146,19 @@ classDiagram
         <<interface>>
         onPlace: with(FACING, ...) overrides
     }
+    class Axial {
+        <<interface>>
+        onPlace: with(AXIS, ...) overrides
+    }
+    class Connectable {
+        <<interface>>
+        updateConnection: 四方向动态连接挂钩
+    }
+    class LineConnectable {
+        <<interface>>
+        updateConnection: 左右侧动态连接挂钩
+        leftDirection / rightDirection
+    }
 
     class ModelBakeDecorator {
         <<interface, 空标记, 装饰阶段>>
@@ -190,6 +213,9 @@ classDiagram
 
     PlacementBehavior <|-- Rotatable
     Rotatable <|-- Directional
+    Rotatable <|-- Axial
+    Directional <|-- LineConnectable
+    PlacementBehavior <|-- Connectable
 
     ModelBakeDecorator <|-- SubModelProvider
     ModelBakeDecorator <|-- StatefulTextureProvider
@@ -290,7 +316,22 @@ BlockEntityRenderer 管线通过 `createBlockEntityChain()` 获取完整装饰�
 | `RoadSignsBlock` | `Directional, Layered, Offset` | 4 方向 + CUTOUT 渲染 + 空间偏移（纯装饰路标，无文字） |
 | `SingleLineRoadSignBlock` | 继承 `RoadSignsBlock` + `GuiInteractive, BlockEntityProvider, SignTextProvider` | 路标 + 单行文字编辑（GUI 含 XYZ 位置框）。当前 `width_limit`、`weight_limit`、`height_limit`、`axle_weight_limit`、`km_h_and_no_entry` 均使用此类 |
 | `WineCabinetBlock` | `Directional, SubModelProvider, StatefulTextureProvider, LightEmissive, AnimatableModel, Layered` | 全能力展示：动态贴图 + 发光 + 动画。子模型部分已废弃 ⚠️ |
-| `TestSignBlock` | `Directional, Layered, GuiInteractive, BlockEntityProvider, SignTextProvider` | 文字渲染 + GUI 交互（公共文字功能参考实现） |
+| `TestSignBlock` | `Directional, Layered, GuiInteractive, BlockEntityProvider, SignTextProvider` | 文字渲染 + GUI 交互（公共文字功能参考实现，`multi_line`） |
+| `StreetBlock` | `Directional, Layered, Offset` | 街道设施方块统一基类（朝向 + CUTOUT + 偏移） |
+| `BenchBlock` | 继承 `AbstractLineConnectingBlock` + `Layered` | 长椅：左右轴向动态连接 |
+| `BusStopPoleBlock` | 继承 `AbstractLineConnectingBlock` + `Layered` | 公交站柱：左右轴向动态连接 |
+| `Bench04Block` | 继承 `StreetBlock` | 独立长椅（无连接能力） |
+| `BusStopNoticeBoardBlock` | 继承 `StreetBlock` | 公交站公告牌 |
+| `BusStopRoofBlock` | 继承 `StreetBlock` | 公交站顶棚 |
+| `BusStopRoofBracketBlock` | 继承 `StreetBlock` | 公交站顶棚支架 |
+| `BusStopSignBlock` | 继承 `StreetBlock` + `GuiInteractive, BlockEntityProvider, SignTextProvider` | 公交站牌：多行文字编辑（`multi_line`） |
+| `CurbBlock` | 继承 `StreetBlock` | 马路牙子 |
+| `DoorPlateBlock` | 继承 `StreetBlock` | 门牌号 |
+| `TactilePavingBlock` | 继承 `StreetBlock` | 盲道 |
+| `GrassPaverBlock` | `Layered` | 植草砖（CUTOUT 平面） |
+| `ManholeCoverBlock` | `Layered` | 井盖（CUTOUT 平面） |
+| `SimpleTextSignBlock` | `Directional, Layered, GuiInteractive, BlockEntityProvider, SignTextProvider` | 简化文字方块（`simple` GUI，无 XYZ 位置框） |
+| `SingleLineSignBlock` | `Directional, Layered, GuiInteractive, BlockEntityProvider, SignTextProvider` | 单行文字方块（`single_line` GUI） |
 
 ---
 
@@ -574,10 +615,18 @@ $env:JAVA_HOME="E:\Java-jdk\21"
 
 | 文件 | 作用 |
 |------|------|
-| `build.gradle` | Loom 17-SNAPSHOT + splitEnvironmentSourceSets |
+| `build.gradle` | Loom 17-SNAPSHOT + splitEnvironmentSourceSets + `fabricApi.configureDataGeneration` |
 | `src/main/.../CustomBlock.java` | 统一分派中枢：placement + interaction |
-| `src/main/.../properties/model/` | 所有模型能力接口（Rotatable、Directional、SubModelProvider、SignTextProvider...） |
+| `src/main/.../properties/model/` | 所有模型能力接口（Rotatable、Directional、Axial、Connectable、LineConnectable、Offset、SubModelProvider、SignTextProvider...） |
+| `src/main/.../properties/GuiInteractive.java` | GUI 交互接口（`multi_line`/`single_line`/`simple` 三种 GUI 类型常量） |
+| `src/main/.../block/AbstractConnectingBlock.java` | 四方向连接实现地基类（`ConnectingBlock` + `Connectable`） |
+| `src/main/.../block/AbstractLineConnectingBlock.java` | 轴向连接实现地基类（`LineConnectingBlock` + `LineConnectable`） |
+| `src/main/.../block/ConnectingBlock.java` / `LineConnectingBlock.java` | 连接型方块纯标示类（`instanceof` 判断用） |
+| `src/main/.../block/street/` | 街道设施方块（`StreetBlock` 基类 + 长椅/公交站/井盖/盲道等） |
+| `src/main/.../block/entity/` | 方块实体（`ChineseCoreBuildingEntities`、`CustomBlockEntity`、`TextBlockEntity`、`TextLine`） |
+| `src/main/.../network/` | 文字数据网络层（`TextBlockService`、`TextBlockPayload`） |
 | `src/main/.../util/PlacementBehavior.java` | 放置挂钩接口（util 包，非渲染能力） |
+| `src/main/.../util/BlockUtil.java` | 方块工具类（像素 ↔ 方块单位转换） |
 | `src/main/.../util/BakedModelSpec.java` | 烘焙数据容器 + 5 个延迟求值 handler 字段 |
 | `src/main/.../util/BakeContext.java` | 烘焙上下文（block + state + spec） |
 | `src/main/.../util/AnchorPoint.java` | 锚点 record（name + position + rotation + scale） |
@@ -590,6 +639,14 @@ $env:JAVA_HOME="E:\Java-jdk\21"
 | `src/client/.../renderer/pipeline/context/` | 渲染上下文（BakedModelContext / BlockEntityRendererContext） |
 | `src/client/.../renderer/pipeline/decorator/` | 装饰器实现（Offset/Rotation/Text/SubModel + SubModelRendererBase） |
 | `src/client/.../renderer/pipeline/UnifiedRenderPipelineRegistry.java` | 装饰器注册与链式组装 |
+| `src/client/.../renderer/Renderers.java` | 渲染器注册入口（`initRenderers()` 注册 TextBlockRenderer） |
+| `src/client/.../renderer/BlockEntityRendererRegistry.java` | 方块实体渲染器注册中心（`register("text", TextBlockRenderer::new)`） |
+| `src/client/.../renderer/TextBlockRenderer.java` | 文字层方块实体渲染器（BER 管线，装饰器链 Offset→Rotation→Text） |
+| `src/client/.../gui/GuiScreenRegistry.java` | GUI 屏幕工厂注册表（`multi_line`/`single_line`/`simple`） |
+| `src/client/.../gui/` | 文字编辑屏幕（`AbstractTextScreen`、`TextBlockScreen`、`SingleLineScreen`、`SimpleTextScreen` 等） |
+| `src/client/.../datagen/ChineseCoreBuildingDataGenerator.java` | 数据生成入口（fabric-datagen entrypoint） |
+| `src/client/.../datagen/CustomBlockModelProvider.java` | 基础模型生成器（自动扫描 CustomBlock 生成 blockstate，跳过已手写资源） |
+| `src/client/.../datagen/RoadSignsBlockDataProvider.java` | 路标特化生成器（追加 gui_light 和 display 配置） |
 | `src/client/.../ChineseCoreBuildingClient.java` | 客户端 6 步注册流程 |
 | `apiWiki.md` | 完整 API 文档 + 接口层次图 + 使用示例 |
 | `HANDOVER_PROMPT.md` | 本文档——项目交接提示词 |
