@@ -72,6 +72,10 @@ public class RotationDecorator implements BakedModelDecorator<Void>, BlockEntity
                         -sin * x + cos * z + CENTER
                 );
             }
+            // 旋转后面片实际朝向与原始 cullFace 方向失配，Sodium/Indium 会依据
+            // 失配的 cullFace 做错误的相邻面剔除判定。清除后交由深度测试处理遮挡，
+            // 与 OffsetDecorator 的行为保持一致。
+            quad.cullFace(null);
             return true;
         });
 
