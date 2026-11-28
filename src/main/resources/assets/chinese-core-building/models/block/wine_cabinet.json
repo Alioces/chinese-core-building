@@ -1,6 +1,7 @@
 {
   "parent": "minecraft:block/cube_all",
   "textures": {
-    "all": "minecraft:block/glass"
+    "all": "minecraft:block/glass",
+    "particle": "minecraft:block/glass"
   }
 }
