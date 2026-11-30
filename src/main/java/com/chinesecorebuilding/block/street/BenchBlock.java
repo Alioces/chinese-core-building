@@ -3,6 +3,8 @@ package com.chinesecorebuilding.block.street;
 import com.chinesecorebuilding.block.AbstractLineConnectingBlock;
 import com.chinesecorebuilding.block.properties.RenderLayerType;
 import com.chinesecorebuilding.block.properties.model.Layered;
+import net.minecraft.item.ItemPlacementContext;
+import net.minecraft.util.math.Direction;
 
 /**
  * 长椅方块（轴向连接型）。
@@ -40,5 +42,21 @@ public class BenchBlock extends AbstractLineConnectingBlock implements Layered {
     @Override
     public RenderLayerType getRenderLayerType() {
         return RenderLayerType.CUTOUT;
+    }
+
+    /**
+     * 放置时默认朝向玩家（靠背侧朝向玩家）。
+     * <p>
+     * 基接口 {@link com.chinesecorebuilding.block.properties.model.Directional#calculateDirection}
+     * 返回玩家朝向的同方向（FACING = 玩家朝向），这会使靠背背对玩家。
+     * 长椅语义相反：靠背应朝向玩家，故取玩家朝向的反方向。
+     * </p>
+     *
+     * @param ctx 物品放置上下文，包含玩家朝向等信息
+     * @return 玩家朝向的反方向
+     */
+    @Override
+    public Direction calculateDirection(ItemPlacementContext ctx) {
+        return super.calculateDirection(ctx).getOpposite();
     }
 }

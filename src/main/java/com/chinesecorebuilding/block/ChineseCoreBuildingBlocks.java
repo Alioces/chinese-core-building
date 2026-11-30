@@ -243,6 +243,18 @@ public class ChineseCoreBuildingBlocks {
     /** 长椅04（独立长椅，无连接特性） */
     public static final Block bench04 = register("bench04", new Bench04Block(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
 
+    // ------ 其他街道设施 ------
+    /** 监控摄像头（整体4向朝向 + 头朝向切换模型变体） */
+    public static final Block monitor01 = register("monitor01", new Monitor01Block(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+    /** 警示灯（发光与贴图切换为待定功能，当前渲染静态模型） */
+    public static final Block warninglight = register("warninglight", new WarningLightBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+    /** 电力杆柱（横担已拆分为独立方块） */
+    public static final Block utility_pole = register("utility_pole", new UtilityPoleBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+    /** 电力杆横担01 */
+    public static final Block crossarm01 = register("crossarm01", new CrossarmBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+    /** 电力杆横担02 */
+    public static final Block crossarm02 = register("crossarm02", new CrossarmBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+
     // ==================== 测试方块 ====================
 
     /** 酒柜测试方块（验证插件链） */

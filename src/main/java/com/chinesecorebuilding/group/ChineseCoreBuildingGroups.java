@@ -158,6 +158,16 @@ public class ChineseCoreBuildingGroups {
                         entries.add(ChineseCoreBuildingBlocks.bus_stop_notice_board.asItem());
                         entries.add(ChineseCoreBuildingBlocks.bus_stop_roof.asItem());
                         entries.add(ChineseCoreBuildingBlocks.bus_stop_roof_bracket.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.bus_stop_pole.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.bench01.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.bench02.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.bench03.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.bench04.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.monitor01.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.warninglight.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.utility_pole.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.crossarm01.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.crossarm02.asItem());
                     })
                     .build()
     );
