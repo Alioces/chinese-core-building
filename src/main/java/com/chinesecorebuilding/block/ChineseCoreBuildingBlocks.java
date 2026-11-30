@@ -255,6 +255,56 @@ public class ChineseCoreBuildingBlocks {
     /** 电力杆横担02 */
     public static final Block crossarm02 = register("crossarm02", new CrossarmBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
 
+    // ------ 配电与消防设施 ------
+    /** 配电箱01 */
+    public static final Block electrical_box01 = register("electrical_box01", new ElectricalBoxBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+    /** 配电箱02 */
+    public static final Block electrical_box02 = register("electrical_box02", new ElectricalBoxBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+    /** 配电箱03 */
+    public static final Block electrical_box03 = register("electrical_box03", new ElectricalBoxBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+    /** 应急电话亭 */
+    public static final Block emergency_telephone_booth = register("emergency_telephone_booth", new EmergencyTelephoneBoothBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+    /** 消防栓 */
+    public static final Block fire_hydrant01 = register("fire_hydrant01", new FireHydrantBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+    /** 消防栓护柱 */
+    public static final Block fire_hydrant_bollard = register("fire_hydrant_bollard", new FireHydrantBollardBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+    /** 消防三通连接器 */
+    public static final Block siamese_connection = register("siamese_connection", new SiameseConnectionBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+
+    // ------ 标牌与护栏 ------
+    /** 绿化带护栏 */
+    public static final Block green_belt_guardrail01 = register("green_belt_guardrail01", new GreenBeltGuardrailBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+    /** 禁止停车标牌 */
+    public static final Block no_parking_signs = register("no_parking_signs", new NoParkingSignsBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+    /** 告示板 */
+    public static final Block notice_board_01 = register("notice_board_01", new NoticeBoardBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+    /** 停车缴费二维码牌 */
+    public static final Block parking_fee_qr_code = register("parking_fee_qr_code", new ParkingFeeQrCodeBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+
+    // ------ 照明与新能源设施 ------
+    /** 路灯 */
+    public static final Block street_lamp = register("street_lamp", new StreetLampBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+    /** 路灯杆 */
+    public static final Block street_lamp_pole01 = register("street_lamp_pole01", new StreetLampPoleBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+    /** 太阳能板 */
+    public static final Block solar_panel01 = register("solar_panel01", new SolarPanelBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+
+    // ------ 交通信号设施 ------
+    /** 交通信号灯01 */
+    public static final Block traffic_light01 = register("traffic_light01", new TrafficLightBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+    /** 交通信号灯02 */
+    public static final Block traffic_light02 = register("traffic_light02", new TrafficLightBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+    /** 交通信号灯04 */
+    public static final Block traffic_light04 = register("traffic_light04", new TrafficLightBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+    /** 交通信号灯杆 */
+    public static final Block traffic_pole = register("traffic_pole", new TrafficPoleBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+    /** 交通信号灯杆底座 */
+    public static final Block traffic_pole_base01 = register("traffic_pole_base01", new TrafficPoleBaseBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+    /** 交通信号灯横杆01 */
+    public static final Block traffic_pole_horizontal01 = register("traffic_pole_horizontal01", new TrafficPoleHorizontalBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+    /** 交通信号灯横杆02 */
+    public static final Block traffic_pole_horizontal02 = register("traffic_pole_horizontal02", new TrafficPoleHorizontalBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+
     // ==================== 测试方块 ====================
 
     /** 酒柜测试方块（验证插件链） */

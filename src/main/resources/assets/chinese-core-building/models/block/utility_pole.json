@@ -3,7 +3,8 @@
 	"credit": "Made with Blockbench",
 	"texture_size": [32, 32],
 	"textures": {
-		"particle": "utility_pole-ground"
+		"0": "chinese-core-building:block/utility_pole",
+		"particle": "chinese-core-building:block/utility_pole-ground"
 	},
 	"elements": [
 		{
@@ -12,12 +13,12 @@
 			"to": [11, 16, 11],
 			"rotation": {"angle": 0, "axis": "y", "origin": [8, 0, 8]},
 			"faces": {
-				"north": {"uv": [0, 0, 3, 8], "texture": "#missing"},
-				"east": {"uv": [3, 0, 6, 8], "texture": "#missing"},
-				"south": {"uv": [6, 0, 9, 8], "texture": "#missing"},
-				"west": {"uv": [0, 8, 3, 16], "texture": "#missing"},
-				"up": {"uv": [6, 11, 3, 8], "texture": "#missing"},
-				"down": {"uv": [9, 8, 6, 11], "texture": "#missing"}
+				"north": {"uv": [0, 0, 3, 8], "texture": "#0"},
+				"east": {"uv": [3, 0, 6, 8], "texture": "#0"},
+				"south": {"uv": [6, 0, 9, 8], "texture": "#0"},
+				"west": {"uv": [0, 8, 3, 16], "texture": "#0"},
+				"up": {"uv": [6, 11, 3, 8], "texture": "#0"},
+				"down": {"uv": [9, 8, 6, 11], "texture": "#0"}
 			}
 		}
 	],

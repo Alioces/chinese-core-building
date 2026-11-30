@@ -1,0 +1,8 @@
+{
+  "multipart": [
+    { "when": { "head": "center" }, "apply": { "model": "chinese-core-building:block/monitor01" } },
+    { "when": { "head": "front"  }, "apply": { "model": "chinese-core-building:block/monitor01-front" } },
+    { "when": { "head": "left"   }, "apply": { "model": "chinese-core-building:block/monitor01-left" } },
+    { "when": { "head": "right"  }, "apply": { "model": "chinese-core-building:block/monitor01-right" } }
+  ]
+}

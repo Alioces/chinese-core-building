@@ -168,6 +168,27 @@ public class ChineseCoreBuildingGroups {
                         entries.add(ChineseCoreBuildingBlocks.utility_pole.asItem());
                         entries.add(ChineseCoreBuildingBlocks.crossarm01.asItem());
                         entries.add(ChineseCoreBuildingBlocks.crossarm02.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.electrical_box01.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.electrical_box02.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.electrical_box03.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.emergency_telephone_booth.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.fire_hydrant01.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.fire_hydrant_bollard.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.siamese_connection.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.green_belt_guardrail01.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.no_parking_signs.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.notice_board_01.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.parking_fee_qr_code.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.street_lamp.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.street_lamp_pole01.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.solar_panel01.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.traffic_light01.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.traffic_light02.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.traffic_light04.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.traffic_pole.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.traffic_pole_base01.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.traffic_pole_horizontal01.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.traffic_pole_horizontal02.asItem());
                     })
                     .build()
     );
