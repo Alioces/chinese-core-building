@@ -1,8 +1,8 @@
 {
   "multipart": [
     { "when": { "left": "false", "right": "false" }, "apply": { "model": "chinese-core-building:block/bus_stop_pole" } },
-    { "when": { "left": "true",  "right": "false" }, "apply": { "model": "chinese-core-building:block/bus_stop_pole-left" } },
-    { "when": { "left": "false", "right": "true"  }, "apply": { "model": "chinese-core-building:block/bus_stop_pole-right" } },
+    { "when": { "left": "true",  "right": "false" }, "apply": { "model": "chinese-core-building:block/bus_stop_pole-right" } },
+    { "when": { "left": "false", "right": "true"  }, "apply": { "model": "chinese-core-building:block/bus_stop_pole-left" } },
     { "when": { "left": "true",  "right": "true"  }, "apply": { "model": "chinese-core-building:block/bus_stop_pole" } }
   ]
 }
