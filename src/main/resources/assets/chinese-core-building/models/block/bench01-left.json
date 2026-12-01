@@ -3,8 +3,8 @@
 	"credit": "Made with Blockbench",
 	"texture_size": [64, 64],
 	"textures": {
-		"25": "bench01-left_crimson_2",
-		"particle": "bench01-left_jungle_1"
+		"25": "chinese-core-building:block/bench01-left_crimson_2",
+		"particle": "chinese-core-building:block/bench01-left_jungle_1"
 	},
 	"elements": [
 		{

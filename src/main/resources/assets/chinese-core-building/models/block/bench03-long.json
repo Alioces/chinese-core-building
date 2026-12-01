@@ -3,7 +3,8 @@
 	"credit": "Made with Blockbench",
 	"texture_size": [32, 32],
 	"textures": {
-		"particle": "bench03_1"
+		"0": "chinese-core-building:block/bench03_1",
+		"particle": "chinese-core-building:block/bench03_1"
 	},
 	"elements": [
 		{
@@ -11,12 +12,12 @@
 			"to": [16, 7, 12],
 			"rotation": {"angle": 0, "axis": "y", "origin": [16, 6, 3]},
 			"faces": {
-				"north": {"uv": [14, 6, 7, 6.5], "texture": "#missing"},
-				"east": {"uv": [11, 7.5, 7, 8], "texture": "#missing"},
-				"south": {"uv": [14, 6.5, 7, 7], "texture": "#missing"},
-				"west": {"uv": [11, 7, 7, 7.5], "texture": "#missing"},
-				"up": {"uv": [0, 4, 7, 0], "texture": "#missing"},
-				"down": {"uv": [0, 4, 7, 8], "texture": "#missing"}
+				"north": {"uv": [14, 6, 7, 6.5], "texture": "#0"},
+				"east": {"uv": [11, 7.5, 7, 8], "texture": "#0"},
+				"south": {"uv": [14, 6.5, 7, 7], "texture": "#0"},
+				"west": {"uv": [11, 7, 7, 7.5], "texture": "#0"},
+				"up": {"uv": [0, 4, 7, 0], "texture": "#0"},
+				"down": {"uv": [0, 4, 7, 8], "texture": "#0"}
 			}
 		}
 	],
