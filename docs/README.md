@@ -2,6 +2,27 @@
 
 > 面向中式建筑主题的装饰性方块模组（Minecraft 1.20.1 + Fabric Loader 0.16+）
 
+---
+
+<!-- 文档元信息（论文式标准头） -->
+| 项目 | 内容 |
+|------|------|
+| **文档名称** | 项目索引与快速入门 |
+| **编写时间** | 2026-10-29 |
+| **最近修订** | 2026-12-02 |
+| **作者** | Alioces &lt;1832321966@qq.com&gt; |
+| **审核人** | Alioces |
+| **文档状态** | 已审核，与当前代码同步 |
+
+**修订记录**
+
+| 版本 | 日期 | 修订人 | 摘要 |
+|:----:|------|--------|------|
+| v1.0 | 2026-10-29 | Alioces | 初始编写 |
+| v1.1 | 2026-12-02 | Alioces | 补全连接能力接口、烘焙链能力接口清单；编译命令同步为 JDK 21 |
+
+---
+
 ## 设计理念
 
 **方块只声明能力（通过接口），客户端统一扫描接口并自动注册。**
@@ -9,14 +30,40 @@
 
 ## 核心接口（能力声明）
 
+### 渲染 / 放置阶段接口
+
 | 接口 | 能力 | 消费方 |
 |------|------|--------|
 | `Rotatable` | 16 档任意角度旋转（22.5°/档） | `RotationBakedModel` |
 | `Directional` | 4 方向水平朝向（90°/档） | `RotationBakedModel` |
+| `Axial` | 旋转轴线约束（X/Y/Z，仅绕指定轴旋转） | `Rotatable.getRotationState()` |
 | `Offset` | 3D 空间偏移 | `OffsetBakedModel` + `OffsetDecorator` |
 | `Layered` | 渲染层声明（CUTOUT/TRANSLUCENT） | `BlockRenderLayerMap` |
 | `SignTextProvider` | 文字层渲染能力 | `TextBakedModel` + `TextBlockRenderer` |
 | `GuiInteractive` | 客户端 GUI 交互 | `GuiScreenRegistry` + `UseBlockCallback` |
+| `PlacementBehavior` | 放置后处理挂钩 | `CustomBlock.getPlacementState()` |
+
+### 动态连接能力接口
+
+| 接口 | 能力 | 消费方 |
+|------|------|--------|
+| `LineConnectable` | 轴向（左右）动态连接（长椅/公交站柱等） | `AbstractLineConnectingBlock` + blockstate multipart 变体模型 |
+| `Connectable` | 四方向栅栏式动态连接 | `AbstractConnectingBlock` + blockstate multipart 变体模型 |
+
+### 模型烘焙链能力接口（Block BakedModel 附加数据）
+
+| 接口 | 能力 | 消费方（Plugin） |
+|------|------|------------------|
+| `StatefulTextureProvider` | 状态驱动贴图覆盖 | `DynamicTexturePlugin`（-900） |
+| `SubModelProvider` | 子模型组合 | `SubModelComposerPlugin`（-1000） |
+| `LightEmissive` | 状态驱动发光等级 | `EmissivePlugin`（-400） |
+| `AnimatableModel` | 逐帧动画变换 | `AnimationControllerPlugin`（-500） |
+| `MultiBlockCoordinator` | 多方块组合数据 | `MultiBlockCoordinatorPlugin`（100） |
+| `DynamicModelDecorator` | 延迟求值标记（渲染期按实际 BlockState 重算） | `ModelPluginRegistry` 分流 |
+
+> ⚠️ 说明：烘焙链中贴图/发光 handler 当前已存入 `BakedModelSpec` 但缺少渲染消费端
+> （`DynamicTextureBakedModel` / `EmissiveBakedModel`），动态贴图与动态发光功能暂不可用，
+> 详见 [RENDERING_PIPELINE_PROPOSAL.md §3.2](RENDERING_PIPELINE_PROPOSAL.md)。
 
 ## 项目结构
 
@@ -30,10 +77,10 @@ src/
 
 | 文档 | 内容 |
 |------|------|
-| [apiWiki.md](docs/apiWiki.md) | 完整 API 文档 + 接口层次图 + 使用示例 |
-| [HANDOVER_PROMPT.md](docs/HANDOVER_PROMPT.md) | 项目交接提示词（设计方向、常见陷阱） |
-| [RENDERING_PIPELINE_PROPOSAL.md](docs/RENDERING_PIPELINE_PROPOSAL.md) | 渲染管线技术方案与实施报告 |
-| [CODE_PHILOSOPHY.md](docs/CODE_PHILOSOPHY.md) | 代码编写规范（20 条实施指南） |
+| [apiWiki.md](apiWiki.md) | 完整 API 文档 + 接口层次图 + 使用示例 |
+| [HANDOVER_PROMPT.md](HANDOVER_PROMPT.md) | 项目交接提示词（设计方向、常见陷阱） |
+| [RENDERING_PIPELINE_PROPOSAL.md](RENDERING_PIPELINE_PROPOSAL.md) | 渲染管线技术方案与实施报告 |
+| [CODE_PHILOSOPHY.md](CODE_PHILOSOPHY.md) | 代码编写规范（20 条实施指南） |
 
 ## 编译
 

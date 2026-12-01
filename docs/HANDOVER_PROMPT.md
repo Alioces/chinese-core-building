@@ -1,12 +1,35 @@
 # 项目交接提示词
 
+> 本文件用于向接手项目的开发者（或 AI）完整交代架构、约定与陷阱。
+
+---
+
+<!-- 文档元信息（论文式标准头） -->
+| 项目 | 内容 |
+|------|------|
+| **文档名称** | 项目交接提示词（架构与约定速查） |
+| **编写时间** | 2026-10-31 |
+| **最近修订** | 2026-12-02 |
+| **作者** | Alioces &lt;1832321966@qq.com&gt; |
+| **审核人** | Alioces |
+| **文档状态** | 已审核，与现有方块/客户端代码同步 |
+
+**修订记录**
+
+| 版本 | 日期 | 修订人 | 摘要 |
+|:----:|------|--------|------|
+| v1.0 | 2026-10-31 | Alioces | 初始编写 |
+| v1.1 | 2026-12-02 | Alioces | 修正 JDK 说明（17→21 统一）；更新长椅系列连接/贴图修复状态；补充 blockstate left/right 映射约定；补充 §7.10 模型标识解析陷阱 |
+
+---
+
 ## 1. 项目概述
 
 | 项目 | 说明 |
 |------|------|
 | **名称** | chinese-core-building（中核建设） |
 | **平台** | Minecraft Java Edition 1.20.1 + Fabric Loader 0.16+ |
-| **JDK** | 17（编译）/ 21（Loom 1.17-SNAPSHOT 需要 JDK 21 运行 Gradle） |
+| **JDK** | 21（编译与运行 Gradle/build 统一使用 JDK 21；`gradlew` 会自动引导对应 toolchain） |
 | **简介** | 面向中式建筑主题的装饰性方块模组，通过"方块声明接口"的方式驱动模型渲染、放置行为、交互逻辑，消除客户端硬编码 `instanceof` 判断 |
 
 ### 1.1 模组 ID
@@ -318,9 +341,9 @@ BlockEntityRenderer 管线通过 `createBlockEntityChain()` 获取完整装饰�
 | `WineCabinetBlock` | `Directional, SubModelProvider, StatefulTextureProvider, LightEmissive, AnimatableModel, Layered` | 全能力展示：动态贴图 + 发光 + 动画。子模型部分已废弃 ⚠️ |
 | `TestSignBlock` | `Directional, Layered, GuiInteractive, BlockEntityProvider, SignTextProvider` | 文字渲染 + GUI 交互（公共文字功能参考实现，`multi_line`） |
 | `StreetBlock` | `Directional, Layered, Offset` | 街道设施方块统一基类（朝向 + CUTOUT + 偏移） |
-| `BenchBlock` | 继承 `AbstractLineConnectingBlock` + `Layered` | 长椅：左右轴向动态连接 |
-| `BusStopPoleBlock` | 继承 `AbstractLineConnectingBlock` + `Layered` | 公交站柱：左右轴向动态连接 |
-| `Bench04Block` | 继承 `StreetBlock` | 独立长椅（无连接能力） |
+| `BenchBlock` | 继承 `AbstractLineConnectingBlock` + `Layered` | 轴向左右连接长椅。`bench01`/`bench02`/`bench03` 三个 ID 共享本类，模型变体经 blockstate multipart 选择。blockstate 映射约定：`left=true → *-right`、`right=true → *-left`（几何左右与玩家语义互换，详见 §7.10） |
+| `BusStopPoleBlock` | 继承 `AbstractLineConnectingBlock` + `Layered` | 公交站柱：左右轴向动态连接，blockstate 沿用同一 left/right 映射约定 |
+| `Bench04Block` | 继承 `StreetBlock` | 独立长椅（无连接能力），对应 `bench04` |
 | `BusStopNoticeBoardBlock` | 继承 `StreetBlock` | 公交站公告牌 |
 | `BusStopRoofBlock` | 继承 `StreetBlock` | 公交站顶棚 |
 | `BusStopRoofBracketBlock` | 继承 `StreetBlock` | 公交站顶棚支架 |
@@ -595,6 +618,43 @@ public class MyBlock extends CustomBlock
 //    问题：JLS §12.4.1 规定 .class 不触发类初始化 → 静态块不执行 → 工厂未注册
 // ✅ 当前方案：initRenderers() 直接调用 BlockEntityRendererRegistry.register("text", TextBlockRenderer::new)
 ```
+
+### 7.10 multipart 变体模型标识解析 🆕（2026-12-02 修复要点）
+
+**陷阱**：blockstate 用 multipart 选择连接变体模型（如 `block/bench02-left`），
+但 `ModelPluginRegistry.resolveBlock()` 若只做精确 `block/<方块名>` 匹配，会匹配失败，
+导致连接变体模型不应用旋转装饰器（表现为"连接触发了但朝向不转"）。
+
+**修复方案**：从右向左逐段剥离 `-` 后缀做回退匹配：
+
+```java
+static Block resolveBlock(Identifier modelId) {
+    if (!modelId.getPath().startsWith("block/")) return null;
+    String blockPath = modelId.getPath().substring("block/".length());
+    while (true) {
+        Block block = lookupBlock(modelId.getNamespace(), blockPath);
+        if (block != null) return block;
+        int separator = blockPath.lastIndexOf('-');
+        if (separator <= 0) return null;
+        blockPath = blockPath.substring(0, separator);
+    }
+}
+
+private static Block lookupBlock(String namespace, String blockPath) {
+    Identifier id = new Identifier(namespace, blockPath);
+    // 必须用 containsId 判断存在性！
+    // Registry.get() 对未注册 ID 返回默认条目（方块注册表为 Blocks.AIR）而非 null
+    return Registries.BLOCK.containsId(id) ? Registries.BLOCK.get(id) : null;
+}
+```
+
+**推论**：所有已注册方块 ID 均不含连字符，此回退策略不会误截断真实方块 ID。
+设计新方块 ID 时**不要使用连字符**，否则会与变体模型解析产生歧义。
+
+**配套约定（blockstate left/right 映射）**：对 `LineConnectable` 方块，
+`left=true → <base>-right` 模型、`right=true → <base>-left` 模型。
+该映射与直觉相反是因为模型几何以 NORTH 朝向的 X 轴正负定义左右扶手，
+而 blockstate 的 `left`/`right` 是面向玩家语义，multipart 选择时需交换。
 
 ---
 

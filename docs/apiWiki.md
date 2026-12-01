@@ -4,6 +4,25 @@
 
 ---
 
+<!-- 文档元信息（论文式标准头） -->
+| 项目 | 内容 |
+|------|------|
+| **文档名称** | 方块能力接口 API 文档 |
+| **编写时间** | 2026-10-29 |
+| **最近修订** | 2026-12-02 |
+| **作者** | Alioces &lt;1832321966@qq.com&gt; |
+| **审核人** | Alioces |
+| **文档状态** | 已审核，接口层次与当前代码一致 |
+
+**修订记录**
+
+| 版本 | 日期 | 修订人 | 摘要 |
+|:----:|------|--------|------|
+| v1.0 | 2026-10-29 | Alioces | 初始编写 |
+| v1.1 | 2026-12-02 | Alioces | 补全接口层次图（烘焙链/连接/轴向接口）；新增 §4 模型烘焙链能力接口汇总 |
+
+---
+
 ## 1. 设计理念
 
 传统 Fabric Mod 做法：每种方块在客户端写一堆 `if (block instanceof XxxBlock)` 的硬编码判断。本模块**反其道而行之**：
@@ -23,6 +42,11 @@ flowchart LR
         ST[SignTextProvider]
         GI[GuiInteractive]
         PB[PlacementBehavior]
+        LC[LineConnectable]
+        CC[Connectable]
+        SPE[SubModelProvider]
+        STE[StatefulTextureProvider]
+        LE[LightEmissive]
     end
 
     subgraph Client["客户端（扫描接口）"]
@@ -34,6 +58,8 @@ flowchart LR
         GSR[GuiScreenRegistry]
         UBC[UseBlockCallback]
         CB[CustomBlock]
+        MPC[ModelBakePluginRegistry\n5 插件烘焙链]
+        SUB[SubModelBakedModel]
     end
 
     subgraph Effect["实际效果"]
@@ -44,6 +70,9 @@ flowchart LR
         TXT[文字层叠加]
         GUI[GUI 编辑]
         PLC[自动放置朝向]
+        LNK[左右/四向动态连接]
+        TEX[状态驱动贴图覆盖]
+        EMM[状态驱动发光等级]
     end
 
     R --> RBM --> ROT
@@ -55,6 +84,12 @@ flowchart LR
     GI --> GSR --> GUI
     GI --> UBC --> GUI
     PB --> CB --> PLC
+    LC --> MPC --> LNK
+    CC --> MPC --> LNK
+    SPE --> SUB --> LNK
+    SPE --> MPC --> LNK
+    STE --> MPC --> TEX
+    LE --> MPC --> EMM
 ```
 
 > **说明**：文字功能模块是公共基础设施，任何实现 `SignTextProvider` 的方块都可以复用
@@ -139,6 +174,54 @@ classDiagram
         +onPlace(BlockState, ItemPlacementContext)
     }
 
+    class SubModelProvider {
+        <<interface, 烘焙链>>
+        +getAnchors() → List~AnchorPoint~
+        +getSubModelHandler() → SubModelHandler
+    }
+
+    class StatefulTextureProvider {
+        <<interface, 烘焙链>>
+        +getTextureOverrideHandler() → TextureOverrideHandler
+    }
+
+    class LightEmissive {
+        <<interface, 烘焙链>>
+        +getEmissiveHandler() → EmissiveHandler
+    }
+
+    class AnimatableModel {
+        <<interface, 烘焙链>>
+        +getAnimationHandler() → AnimationHandler
+    }
+
+    class MultiBlockCoordinator {
+        <<interface, 烘焙链>>
+        +getMultiBlockHandler() → MultiBlockHandler
+    }
+
+    class DynamicModelDecorator {
+        <<interface, 延迟求值标记>>
+    }
+
+    class Axial {
+        <<interface>>
+        +initAxis(BlockState)
+        AXIS: x/y/z
+    }
+
+    class Connectable {
+        <<interface, util 包>>
+        +updateConnection(BlockState, WorldAccess, BlockPos)
+        N/E/S/W: 四方向动态连接
+    }
+
+    class LineConnectable {
+        <<interface>>
+        +leftDirection(Direction) / rightDirection(Direction)
+        LEFT / RIGHT: 左右侧动态连接
+    }
+
     Block <|-- ModelBakeDecorator
     Block <|-- ModelWorldTransformer
     Block <|-- Layered
@@ -147,11 +230,20 @@ classDiagram
     Block <|-- PlacementBehavior
 
     ModelBakeDecorator <|-- SignTextProvider
+    ModelBakeDecorator <|-- SubModelProvider
+    ModelBakeDecorator <|-- StatefulTextureProvider
+    ModelBakeDecorator <|-- LightEmissive
+    ModelBakeDecorator <|-- AnimatableModel
+    ModelBakeDecorator <|-- MultiBlockCoordinator
+    ModelBakeDecorator <|-- DynamicModelDecorator
     ModelWorldTransformer <|-- Rotatable
     ModelWorldTransformer <|-- Offset
     Interactive <|-- GuiInteractive
     Rotatable <|-- Directional
+    Rotatable <|-- Axial
     PlacementBehavior <|-- Rotatable
+    Directional <|-- LineConnectable
+    PlacementBehavior <|-- Connectable
 ```
 
 ### 典型组合
@@ -165,6 +257,8 @@ classDiagram
 | 纯文字显示方块 | `Directional` + `Offset` + `Layered` + `BlockEntityProvider` + `SignTextProvider` + `GuiInteractive` |
 | 可交互编辑的文字方块 | `GuiInteractive` + `SignTextProvider` + `BlockEntityProvider` |
 | 需要权限控制的编辑方块 | `GuiInteractive`（覆盖 `canOpenGui` 添加权限检查） |
+| 轴向（左右）连接方块（长椅/公交站柱） | `LineConnectable`（继承 `Directional`）+ `Layered`，服务端继承 `AbstractLineConnectingBlock`，blockstate 配 multipart 变体模型 |
+| 四方向连接方块（栅栏类） | `Connectable`（继承 `PlacementBehavior`），服务端继承 `AbstractConnectingBlock`，blockstate 配 multipart 变体模型 |
 
 ---
 
@@ -457,6 +551,84 @@ flowchart TD
 ```
 
 ---
+### 3.10 LineConnectable（轴向左右连接能力）
+
+| 项目 | 说明 |
+|------|------|
+| **用途** | 轴向连接能力：以玩家视角为准，将连接方向定义为**左右两侧**，用于长椅、公交站柱等单轴延伸型方块 |
+| **位置** | `model` 包 |
+| **继承关系** | `LineConnectable extends Directional`，天然具备 4 方向朝向能力 |
+| **消费方** | `AbstractLineConnectingBlock`（服务端连接状态计算）+ blockstate multipart 变体模型（加载期模型选择） |
+| **典型实现** | 长椅系列 `BenchBlock` / `Bench02Block` / `Bench03Block`、公交站柱 `BusStopPoleBlock` |
+
+**方向映射约定**（以玩家视角为准）：
+
+| 目标 | 映射 |
+|------|------|
+| 左侧连接方向 | `leftDirection(facing) = facing.rotateYCounterclockwise()` |
+| 右侧连接方向 | `rightDirection(facing) = facing.rotateYClockwise()` |
+
+> 与栅栏式四向连接（`Connectable`）的区别：`LineConnectable` 只看**左右两侧**，
+> 连接状态以 `left` / `right` 两个布尔状态字段表达，对象是**单轴延伸**的模型。
+
+**实现方需定义**：
+
+```java
+Direction getLeftDirection();   // 左侧连接方向
+Direction getRightDirection();  // 右侧连接方向
+```
+
+**blockstate 映射约定**（重要）：
+
+```json
+{ "left": true,  "right": false } → 渲染模型 "xxx-right"
+{ "left": false, "right": true } → 渲染模型 "xxx-left"
+```
+
+> 约定：`left=true` 实际渲染的是「只保留东侧（+X）扶手」的 `-right` 模型，
+> `right=true` 实际渲染的是「只保留西侧（-X）扶手」的 `-left` 模型。
+> 这是因为模型文件本身默认朝向 NORTH 时左右与 X 轴正负相关，而 blockstate 中的
+> `left`/`right` 是**以玩家朝向为基准的语义坐标**，二者在渲染期经 multipart 选择时交换。
+
+---
+
+### 3.11 Connectable（四方向栅栏连接能力）
+
+| 项目 | 说明 |
+|------|------|
+| **用途** | 四方向动态连接能力：N/S/E/W 四个水平方向均可能连接，用于栅栏、栏杆、管道类方块 |
+| **位置** | `util` 包 |
+| **继承关系** | `Connectable extends PlacementBehavior` |
+| **消费方** | `AbstractConnectingBlock`（服务端连接状态计算）+ blockstate multipart 变体模型 |
+| **典型实现** | 栅栏系列方块 |
+
+**核心方法**：
+
+```java
+BlockState updateConnection(BlockState state, WorldAccess world, BlockPos pos);
+```
+
+**连接判定规则**：对 N/S/E/W 四个方向，若目标方块与自身类别兼容（如同属一个连接类别），
+则对应方向布尔字段置 `true`，否则为 `false`。
+
+> 与 `LineConnectable` 的分工：`Connectable` 处理**四面均可连接**的网格状延伸；
+> `LineConnectable` 处理**只认左右两侧**的单轴延伸。二者互不替代。
+
+---
+
+### 3.12 Axial（轴线约束辅助接口）
+
+| 项目 | 说明 |
+|------|------|
+| **用途** | 指定方块的摆放轴线（X/Y/Z），用于 `initAxis` 初始化轴线状态 |
+| **位置** | `model` 包 |
+| **继承关系** | `Axial extends Rotatable` |
+| **消费方** | `Rotatable.getRotationState()` 计算旋转时按其轴线降维 |
+
+**设计意图**：旋转能力默认绕三轴计算，但多数世界装饰只允许绕 Y 轴旋转。`Axial`
+将该自由度显式化，让 `initAxis` 先确定轴线再计算旋转，避免需要多处校验轴合法性的样板代码。
+
+---
 
 ## 4. 模型烘焙管线架构
 
@@ -464,19 +636,39 @@ flowchart TD
 
 | 阶段标识 | 职责 | 属于此阶段的能力接口 |
 |----------|------|---------------------|
-| `ModelBakeDecorator` | 往模型顶点流里**追加新的几何数据**（如文字层） | `SignTextProvider` |
+| `ModelBakeDecorator` | 烘焙链触发标记：方块实现此接口后进入 `ModelBakePluginRegistry.bakeChain()` 插件链 | `SignTextProvider` / `SubModelProvider` / `StatefulTextureProvider` / `LightEmissive` / `AnimatableModel` / `MultiBlockCoordinator` / `DynamicModelDecorator` |
 | `ModelWorldTransformer` | 对**所有已有顶点**做世界坐标变换（旋转、偏移） | `Rotatable` / `Directional` / `Offset` |
 
-### 4.2 插件链结构（从内向外）
+### 4.2 烘焙插件链结构（按优先级排序）
 
 ```mermaid
 flowchart LR
-    ORIGIN["原始模型"] --> TEXT["TextBakedModel\n最内层，最先 emitBlockQuads"]
-    TEXT --> ROT["RotationBakedModel\nRotatable / Directional"]
-    ROT --> OFF["OffsetBakedModel\n最外层，最后 emitBlockQuads"]
+    CHAIN["ModelBakePluginRegistry.bakeChain()\n触发条件: block instanceof ModelBakeDecorator"] --> S1["SubModelComposerPlugin\n-1000"]
+    S1 --> S2["DynamicTexturePlugin\n-900"]
+    S2 --> S3["AnimationControllerPlugin\n-500"]
+    S3 --> S4["EmissivePlugin\n-400"]
+    S4 --> S5["MultiBlockCoordinatorPlugin\n+100"]
+    S5 --> SPEC["BakedModelSpec\n（静态字段 / deferred* 延迟 handler）"]
 ```
 
-### 4.3 性能保证
+每个插件对实现对应能力接口的方块生效，执行 `bake(BakeContext)` 修改 `BakedModelSpec`。
+静态（未实现 `DynamicModelDecorator`）路径在烘焙期用 `defaultState` 立即求值；
+动态（实现 `DynamicModelDecorator`）路径仅存储 handler 引用，渲染期按实际 BlockState 重算。
+
+### 4.3 后处理包装结构（从内向外）
+
+```mermaid
+flowchart LR
+    ORIGIN["原始模型"] --> SUB["SubModelBakedModel\n烘焙链结果包装（已废弃 ⚠️）"]
+    SUB --> TEXT["TextBakedModel\n最内层装饰，最先 emitBlockQuads"]
+    TEXT --> ROT["RotationBakedModel\nRotatable / Directional"]
+    ROT --> OFF["OffsetBakedModel\n最外层变换，最后 emitBlockQuads"]
+```
+
+> ⚠️ `SubModelBakedModel` 及其配套装饰器在 Sodium + Indium 环境存在面剔除异常，
+> 已标记 `@Deprecated`，仅 vanilla 环境可用（详见 §7 后的废弃说明）。
+
+### 4.4 性能保证
 
 - **BakedModel 是全局共享缓存的**，bake 时执行一次
 - **emitBlockQuads 运行时的变换**只是在 RenderContext 上做 pushTransform → 矩阵乘法，**零额外 Draw call**

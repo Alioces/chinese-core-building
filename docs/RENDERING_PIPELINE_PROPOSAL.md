@@ -1,6 +1,26 @@
 # 渲染管线技术方案与实施报告
 
-> 版本：2026-10-29 · 状态：反映当前代码实际实现
+> 状态：反映当前代码实际实现 · 最近更新包含 2026-12-02 长椅连接/贴图修复记录
+
+---
+
+<!-- 文档元信息（论文式标准头） -->
+| 项目 | 内容 |
+|------|------|
+| **文档名称** | 声明式渲染管线：方案设计与实施报告 |
+| **编写时间** | 2026-10-29 |
+| **最近修订** | 2026-12-02 |
+| **作者** | Alioces &lt;1832321966@qq.com&gt; |
+| **审核人** | Alioces |
+| **文档状态** | 已审核；§3 完成/待完成状态已与 2026-12-02 修复同步 |
+
+**修订记录**
+
+| 版本 | 日期 | 修订人 | 摘要 |
+|:----:|------|--------|------|
+| v1.0 | 2026-10-29 | Alioces | 初始编写 |
+| v1.1 | 2026-10-30 | Alioces | 补充文字渲染、装饰器重构 |
+| v1.2 | 2026-12-02 | Alioces | 更新长椅系列连接/贴图修复后的完成状态；补充 multipart 模型解析与纹理变量修复说明 |
 
 ---
 
@@ -184,6 +204,15 @@ flowchart TD
 | SubModelRendererBase 基类 | `pipeline/decorator/SubModelRendererBase.java` | ⚠️ **[已废弃]** 同上 |
 | UnifiedRenderPipelineRegistry | `pipeline/UnifiedRenderPipelineRegistry.java` | ✅ |
 
+**2026-12-02 修复补充（已并入上述组件）**：
+
+| 修复项 | 说明 |
+|--------|------|
+| `ModelPluginRegistry.resolveBlock()` multipart 解析 | 重写为从右向左逐段剥离 `-` 后缀的回退匹配（`block/bench02-left` → `block/bench02`），使连接变体模型的旋转装饰器正确生效 |
+| `lookupBlock()` 注册表存在性判定 | 改用 `Registries.BLOCK.containsId()`，规避未注册 ID 返回 `Blocks.AIR` 导致回退逻辑失效的问题 |
+| 长椅系列模型纹理变量修复 | bench01/02/03 全部变体模型的 `#missing` 纹理变量替换为已定义的 `#0`，补全纹理路径命名空间前缀，根治不触发连接的方块也紫黑的问题 |
+| blockstate left/right 映射约定 | bench01/02/03 与 bus_stop_pole 统一采用 `left=true → *-right` 模型、`right=true → *-left` 模型的映射（详见 apiWiki §3.10） |
+
 ### 3.2 待完成项 🚧
 
 | 组件 | 缺失部分 | 影响 |
@@ -194,6 +223,10 @@ flowchart TD
 | **子模型 Sodium/Indium 兼容** | SubModelBakedModel/SubModelDecorator 在 Sodium+Indium 下存在面剔除异常 | 子模型功能仅 vanilla 环境可用，代码已标记 @Deprecated |
 
 **三个缺失项的共性问题**：handler 已存入 BakedModelSpec，但 `SubModelBakedModel.getQuads()` 只消费了 `deferredSubModelHandler`，Texture/Emissive handler 暂存但未被读取。
+
+> ⚠️ **2026-12-02 澄清**：长椅系列方块的紫黑贴图问题**并非**缺 emitter 所致，
+> 而是模型 JSON 大量使用未定义纹理变量 `#missing`；长椅系列未实现 `StatefulTextureProvider`，
+> 两套机制互不相关。`DynamicTextureBakedModel` 缺失仍按上表待办跟进。
 
 ### 3.3 技术方案与实现的关键差异
 
