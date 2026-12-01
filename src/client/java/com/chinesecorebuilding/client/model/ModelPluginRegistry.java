@@ -135,6 +135,8 @@ public final class ModelPluginRegistry {
      * 从模型 ID 解析方块实例。
      * <p>
      * 模型 ID 格式：{@code namespace:block/block_name} 或 {@code namespace:item/item_name}。
+     * 对 multipart 变体（如 {@code block/bench02-left}）需剥离 {@code -变体} 后缀回退到基础方块，
+     * 使连接/头部变体模型同样能获得旋转、偏移等变换装饰器。
      * </p>
      *
      * @param modelId 模型标识符
@@ -143,8 +145,37 @@ public final class ModelPluginRegistry {
     static Block resolveBlock(Identifier modelId) {
         if (!modelId.getPath().startsWith("block/")) return null;
         String blockPath = modelId.getPath().substring("block/".length());
-        Identifier blockId = new Identifier(modelId.getNamespace(), blockPath);
-        return Registries.BLOCK.get(blockId);
+        while (true) {
+            Block block = lookupBlock(modelId.getNamespace(), blockPath);
+            if (block != null) {
+                return block;
+            }
+            // multipart 变体模型命名形如 bench02-left/bench02-right/bench02-long/monitor01-front，
+            // 从右向左逐段剥离 -后缀 再尝试精确匹配注册表
+            int separator = blockPath.lastIndexOf('-');
+            if (separator <= 0) {
+                return null;
+            }
+            blockPath = blockPath.substring(0, separator);
+        }
+    }
+
+    /**
+     * 按命名空间与块路径在注册表中查询方块。
+     * <p>
+     * 注意：{@code Registry.get()} 对未注册 ID 返回注册表默认条目（方块注册表的
+     * {@code Blocks.AIR}）而非 null，直接用它做存在性判断会导致 multipart 变体
+     * （如 bench02-right）在首轮就返回 AIR、后缀剥离逻辑失效，故必须先用
+     * {@code containsId} 确认注册存在再取值。
+     * </p>
+     *
+     * @param namespace 命名空间
+     * @param blockPath 方块路径（不含 block/ 前缀）
+     * @return 已注册方块，或 null（该 ID 未注册时）
+     */
+    private static Block lookupBlock(String namespace, String blockPath) {
+        Identifier id = new Identifier(namespace, blockPath);
+        return Registries.BLOCK.containsId(id) ? Registries.BLOCK.get(id) : null;
     }
 
     /** 工具类不允许实例化。 */
