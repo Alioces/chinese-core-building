@@ -202,12 +202,18 @@ public class ChineseCoreBuildingBlocks {
     // ------ 地面装饰 ------
     /** 植草砖 */
     public static final Block grass_paver01 = register("grass_paver01", new GrassPaverBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
-    /** 井盖01 */
-    public static final Block manhole_cover01 = register("manhole_cover01", new ManholeCoverBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
-    /** 井盖02 */
-    public static final Block manhole_cover02 = register("manhole_cover02", new ManholeCoverBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
-    /** 井盖03 */
-    public static final Block manhole_cover03 = register("manhole_cover03", new ManholeCoverBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+    /** 井盖01（模型纹理变量为 "1"，静态指定贴图） */
+    public static final Block manhole_cover01 = register("manhole_cover01", new ManholeCoverBlock(
+            FabricBlockSettings.create().strength(4.0f).nonOpaque(),
+            "1", "chinese-core-building:block/manhole_cover01"));
+    /** 井盖02（模型纹理变量为 "2"，静态指定贴图） */
+    public static final Block manhole_cover02 = register("manhole_cover02", new ManholeCoverBlock(
+            FabricBlockSettings.create().strength(4.0f).nonOpaque(),
+            "2", "chinese-core-building:block/manhole_cover02"));
+    /** 井盖03（模型纹理变量为 "2"，静态指定贴图） */
+    public static final Block manhole_cover03 = register("manhole_cover03", new ManholeCoverBlock(
+            FabricBlockSettings.create().strength(4.0f).nonOpaque(),
+            "2", "chinese-core-building:block/manhole_cover03"));
     /** 盲道01 */
     public static final Block tactile_paving_tile01 = register("tactile_paving_tile01", new TactilePavingBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
     /** 盲道02 */

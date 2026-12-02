@@ -9,6 +9,7 @@ import com.chinesecorebuilding.client.gui.SingleLineScreen;
 import com.chinesecorebuilding.client.model.ModelBakePluginRegistry;
 import com.chinesecorebuilding.client.model.ModelPluginRegistry;
 import com.chinesecorebuilding.client.model.ModelPluginRegistry.Phase;
+import com.chinesecorebuilding.client.model.TextureOverrideModelLoader;
 import com.chinesecorebuilding.client.model.postProcessing.OffsetBakedModel;
 import com.chinesecorebuilding.client.model.postProcessing.RotationBakedModel;
 import com.chinesecorebuilding.client.model.postProcessing.TextBakedModel;
@@ -102,6 +103,11 @@ public class ChineseCoreBuildingClient implements ClientModInitializer {
         //    注册顺序：DECORATOR(Text) → TRANSFORMER(Rotation) → TRANSFORMER(Offset)
         //    后注册 = 外包装层，变换层作用在装饰层的输出之上
         ModelPluginRegistry.registerAll();
+
+        // 5.5 注册贴图覆盖模型加载器 — 静态贴图方案
+        //    modifyModelOnLoad 阶段（未烘焙模型、写入 textureMap），
+        //    在烘焙插件链执行前完成，保证后续 Decorate/Transform 看到的已是替换后的贴图
+        TextureOverrideModelLoader.register();
 
         // 6. BlockEntityRenderer：自动扫描所有 ModelBakeDecorator 方块注册渲染器
         //    方块通过 getRendererTypeId() 声明渲染器标识，渲染器通过静态块向
