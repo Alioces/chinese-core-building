@@ -5,6 +5,7 @@ import com.chinesecorebuilding.block.properties.RenderLayerType;
 import com.chinesecorebuilding.block.properties.model.Directional;
 import com.chinesecorebuilding.block.properties.model.Layered;
 import com.chinesecorebuilding.block.properties.model.Offset;
+import com.chinesecorebuilding.util.shape.ShapePreset;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.ShapeContext;
@@ -82,6 +83,24 @@ public class StreetBlock extends CustomBlock implements Directional, Layered, Of
     @Override
     public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
         return VoxelShapes.fullCube();
+    }
+
+    /**
+     * 按当前朝向旋转预设形状，得到与渲染同步的体素形状。
+     * <p>
+     * 非轴对称预设（如竖直活板门）的默认姿态只有一种朝向，
+     * 而渲染期 {@code RotationBakedModel} 会按 {@code FACING} 绕 Y 轴旋转模型。
+     * 为使碰撞箱 / 选择箱与渲染位置一致，这里使用与渲染相同的角度
+     * （{@code Directional#getRotationAngle}，弧度转度）旋转预设形状。
+     * 轴对称预设（台阶、柱、头颅等）旋转后与原形状相同，亦可用本方法统一处理。
+     * </p>
+     *
+     * @param state  当前方块状态（须含 {@code FACING} 属性）
+     * @param preset 待旋转的形状预设
+     * @return 按当前朝向旋转后的体素形状
+     */
+    protected VoxelShape getFacingShape(BlockState state, ShapePreset preset) {
+        return preset.toShape().rotateY(Math.toDegrees(getRotationAngle(state))).toVoxelShape();
     }
 
     /**
