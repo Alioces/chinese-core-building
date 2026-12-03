@@ -93,6 +93,32 @@ public final class BlockShape {
     }
 
     /**
+     * 平移形状（像素坐标系）。
+     * <p>
+     * 三个分量都为 0 时直接返回原实例（不可变共享，避免无意义的新分配）；
+     * 平移是逐盒偏移，不改变盒的尺寸，与渲染期 {@code OffsetBakedModel}
+     * 的整体顶点平移语义一致。
+     * </p>
+     *
+     * @param dx X 轴平移量（像素）
+     * @param dy Y 轴平移量（像素）
+     * @param dz Z 轴平移量（像素）
+     * @return 平移后的新形状实例；全零平移时返回原实例
+     */
+    public BlockShape translate(double dx, double dy, double dz) {
+        if (dx == 0.0 && dy == 0.0 && dz == 0.0) {
+            return this;
+        }
+        List<PixelBox> translatedBoxes = new ArrayList<>(boxes.size());
+        for (PixelBox box : boxes) {
+            translatedBoxes.add(PixelBox.of(
+                    box.minX() + dx, box.minY() + dy, box.minZ() + dz,
+                    box.maxX() + dx, box.maxY() + dy, box.maxZ() + dz));
+        }
+        return new BlockShape(translatedBoxes);
+    }
+
+    /**
      * 仅按给定轴构建旋转角度的正弦余弦，逐盒旋转后聚合为新形状。
      *
      * @param axis    旋转轴
@@ -196,6 +222,19 @@ public final class BlockShape {
      */
     public VoxelShape toVoxelShape() {
         return voxelShape;
+    }
+
+    /**
+     * 取组成形状的像素盒列表（防御性副本）。
+     * <p>
+     * 供形状精度分级（LOD）等派生逻辑读取原始盒集，
+     * 返回副本防止外部修改内部不可变状态。
+     * </p>
+     *
+     * @return 像素盒列表的不可修改副本
+     */
+    public List<PixelBox> boxes() {
+        return boxes;
     }
 
     /** 内部旋转轴枚举，避免在公共 API 暴露实现细节。 */
