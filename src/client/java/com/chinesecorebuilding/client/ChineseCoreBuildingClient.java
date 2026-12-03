@@ -6,6 +6,7 @@ import com.chinesecorebuilding.client.gui.GuiScreenRegistry;
 import com.chinesecorebuilding.client.gui.SimpleTextScreen;
 import com.chinesecorebuilding.client.gui.TextBlockScreen;
 import com.chinesecorebuilding.client.gui.SingleLineScreen;
+import com.chinesecorebuilding.client.model.BenchVariantModelResolver;
 import com.chinesecorebuilding.client.model.ModelBakePluginRegistry;
 import com.chinesecorebuilding.client.model.ModelPluginRegistry;
 import com.chinesecorebuilding.client.model.ModelPluginRegistry.Phase;
@@ -108,6 +109,12 @@ public class ChineseCoreBuildingClient implements ClientModInitializer {
         //    modifyModelOnLoad 阶段（未烘焙模型、写入 textureMap），
         //    在烘焙插件链执行前完成，保证后续 Decorate/Transform 看到的已是替换后的贴图
         TextureOverrideModelLoader.register();
+
+        // 5.6 注册长椅变体模型解析器 — 代码构造「子模型 + 父继承」
+        //    resolveModel 阶段拦截 bench01_*/bench02_* 变体模型 ID，返回空 elements、
+        //    仅覆盖纹理变量的 JsonUnbakedModel，几何完全继承自 8 个基础模型 JSON，
+        //    替代 104 个重复复制的变体模型资源文件（继承关系见 BenchVariantModelResolver 类级注释）
+        BenchVariantModelResolver.register();
 
         // 6. BlockEntityRenderer：自动扫描所有 ModelBakeDecorator 方块注册渲染器
         //    方块通过 getRendererTypeId() 声明渲染器标识，渲染器通过静态块向

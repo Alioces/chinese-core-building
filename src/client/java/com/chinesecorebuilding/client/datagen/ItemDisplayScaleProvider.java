@@ -110,7 +110,9 @@ public class ItemDisplayScaleProvider extends FabricModelProvider {
 	 *     <li>仅处理 {@link CustomBlock} 实例（与基础模型生成范围一致）</li>
 	 *     <li>跳过 {@link RoadSignsBlock}——其 display 由硬编码模板决定，避免覆盖冲突</li>
 	 *     <li>跳过 {@code src/main/resources} 中已手写的物品模型</li>
-	 *     <li>跳过无有效包围盒的模型（如未提供 elements）</li>
+	 *     <li>跳过无有效包围盒的模型；代码构造的变体模型（如长椅木材变种）
+	 *         <b>不由此跳过</b>——其包围盒由父基础模型回退计算（见
+	 *         {@link #resolveInheritedBaseModelPath}）</li>
 	 * </ul>
 	 * 缩放公式：{@code scale = min(0.625, 0.625 * 16 / 最大跨度)}，
 	 * 保证超界模型投影尺寸与官方标准方块一致，不再溢出相邻格子。
@@ -159,9 +161,17 @@ public class ItemDisplayScaleProvider extends FabricModelProvider {
 	 * @return 最大跨度（x/y/z 最大值）；模型缺失或无可解析元素时返回 0
 	 */
 	private float readBlockModelMaxSpan(Block block) {
-		Path modelPath = resolveSourceBlockModelPath(Registries.BLOCK.getId(block));
+		Identifier blockId = Registries.BLOCK.getId(block);
+		Path modelPath = resolveSourceBlockModelPath(blockId);
 		if (!Files.exists(modelPath)) {
-			return 0.0f;
+			// 代码构造的变体方块（无 JSON 文件，如长椅木材变种 bench01_acacia）：
+			// 运行时由 BenchVariantModelResolver 以父继承方式拼接几何，
+			// 几何源为「模型名去除最后一个 _ 分段」对应的父基础模型文件。
+			// 此处回退读取该父模型计算包围盒，保持物品模型与普通方块风格统一。
+			modelPath = resolveInheritedBaseModelPath(blockId);
+			if (modelPath == null) {
+				return 0.0f;
+			}
 		}
 
 		try {
@@ -359,14 +369,53 @@ public class ItemDisplayScaleProvider extends FabricModelProvider {
 	 * @return 方块模型 JSON 路径
 	 */
 	private Path resolveSourceBlockModelPath(Identifier blockId) {
+		return sourceBlockModelPath(blockId.getNamespace(), blockId.getPath());
+	}
+
+	/**
+	 * 构建源资源目录中方块模型 JSON 的完整路径。
+	 *
+	 * @param namespace 命名空间（模组 ID）
+	 * @param modelName 模型文件名（不含 {@code .json} 后缀，如 {@code "bench01_acacia"}）
+	 * @return 方块模型 JSON 路径
+	 */
+	private Path sourceBlockModelPath(String namespace, String modelName) {
 		Path generatedRoot = dataOutput.resolvePath(DataOutput.OutputType.RESOURCE_PACK);
 		Path projectRoot = generatedRoot.getParent().getParent().getParent().getParent();
 
 		return projectRoot
 			.resolve("src").resolve("main").resolve("resources").resolve("assets")
-			.resolve(blockId.getNamespace())
+			.resolve(namespace)
 			.resolve("models").resolve("block")
-			.resolve(blockId.getPath() + ".json");
+			.resolve(modelName + ".json");
+	}
+
+	/**
+	 * 解析代码构造变体方块的父基础模型路径。
+	 * <p>
+	 * 无 JSON 文件的变体模型（如 {@code block/bench01_acacia}）运行时由
+	 * {@code BenchVariantModelResolver} 构造，几何继承自命名前缀对应的
+	 * 父基础模型（{@code block/bench01}）。此处按命名约定逐段回退：
+	 * {@code 父模型名 = 模型名去除末尾的 N 个 _ 分段}，木材名本身可能含下划线
+	 * （如 {@code dark_oak}、{@code pale_oak}），因此从后往前不断削减
+	 * {@code _} 分段，直到找到存在的父模型文件为止；全部落空则返回 {@code null}。
+	 * </p>
+	 *
+	 * @param blockId 方块注册表 Identifier
+	 * @return 存在的父基础模型 JSON 路径；无匹配时返回 {@code null}
+	 */
+	private Path resolveInheritedBaseModelPath(Identifier blockId) {
+		String modelName = blockId.getPath();
+		int separatorIndex = modelName.lastIndexOf('_');
+		while (separatorIndex > 0) {
+			String baseModelName = modelName.substring(0, separatorIndex);
+			Path baseModelPath = sourceBlockModelPath(blockId.getNamespace(), baseModelName);
+			if (Files.exists(baseModelPath)) {
+				return baseModelPath;
+			}
+			separatorIndex = modelName.lastIndexOf('_', separatorIndex - 1);
+		}
+		return null;
 	}
 
 	/**

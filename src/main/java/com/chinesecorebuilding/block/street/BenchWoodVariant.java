@@ -24,7 +24,8 @@ import java.util.Map;
  * </p>
  * <p>
  * 纹理槽位统一使用 {@code _2}（Blockbench 导出的主槽位），
- * bench01 的 right / long 变体无独立纹理文件，复用主系列贴图。
+ * bench01 的 left / right 端头共用独立端头贴图（几何互为镜像），
+ * long 中间段无独立纹理文件，复用主系列贴图。
  * </p>
  *
  * @see BenchTexturedBlock
@@ -55,7 +56,7 @@ public final class BenchWoodVariant {
     private static final String BENCH01_MAIN_VAR = "0";
     /** bench01-left 端头模型纹理变量名。 */
     private static final String BENCH01_LEFT_VAR = "25";
-    /** bench01-right 端头模型纹理变量名（复用主系列贴图）。 */
+    /** bench01-right 端头模型纹理变量名（复用 left 端头贴图，几何互为镜像）。 */
     private static final String BENCH01_RIGHT_VAR = "2";
     /** bench01-long 中间段模型纹理变量名（复用主系列贴图）。 */
     private static final String BENCH01_LONG_VAR = "21";
@@ -91,7 +92,9 @@ public final class BenchWoodVariant {
      * <p>
      * bench01 有 4 种模型变体，纹理变量名各不相同：
      * 主模型用 {@code "0"}、left 端头用 {@code "25"}、right 端头用 {@code "2"}、
-     * long 中间段用 {@code "21"}。其中 left 有独立端头纹理，right 和 long 复用主系列。
+     * long 中间段用 {@code "21"}。left / right 端头共用独立端头贴图
+     * （right 几何为 left 的镜像，适用于镜像后的端头视觉），
+     * long 中间段复用主系列贴图。
      * </p>
      *
      * @param wood 木材变种名
@@ -104,7 +107,7 @@ public final class BenchWoodVariant {
         Map<String, String> overrides = new HashMap<>(5);
         overrides.put(BENCH01_MAIN_VAR, mainTex);
         overrides.put(BENCH01_LEFT_VAR, leftTex);
-        overrides.put(BENCH01_RIGHT_VAR, mainTex);
+        overrides.put(BENCH01_RIGHT_VAR, leftTex);
         overrides.put(BENCH01_LONG_VAR, mainTex);
         overrides.put(PARTICLE_VAR, mainTex);
         return overrides;
