@@ -9,7 +9,7 @@
 |------|------|
 | **文档名称** | 项目索引与快速入门 |
 | **编写时间** | 2026-10-29 |
-| **最近修订** | 2026-12-03 |
+| **最近修订** | 2026-12-04 |
 | **作者** | Alioces &lt;1832321966@qq.com&gt; |
 | **审核人** | Alioces |
 | **文档状态** | 已审核，与当前代码同步 |
@@ -21,6 +21,7 @@
 | v1.0 | 2026-10-29 | Alioces | 初始编写 |
 | v1.1 | 2026-12-02 | Alioces | 补全连接能力接口、烘焙链能力接口清单；编译命令同步为 JDK 21 |
 | v1.2 | 2026-12-03 | Alioces | 长椅系列：bench01 端头贴图约定（左右镜像共用端头贴图）；26 个木材变种物品模型统一走数据生成；编译说明同步为 JDK 21+ |
+| v1.3 | 2026-12-04 | Alioces | 街道设施性能优化：`Offset.getOffset` 改为零分配常量/查找表（默认 `ZERO_OFFSET`），街区方块 `getOffset` 预构建按朝向查找表；`StreetBlock` 新增朝向形状缓存、`EmergencyTelephoneBoothBlock` 新增 outline/collision 形状缓存，消除掉刻；文档索引同步 |
 
 ---
 
@@ -38,7 +39,7 @@
 | `Rotatable` | 16 档任意角度旋转（22.5°/档） | `RotationBakedModel` |
 | `Directional` | 4 方向水平朝向（90°/档） | `RotationBakedModel` |
 | `Axial` | 旋转轴线约束（X/Y/Z，仅绕指定轴旋转） | `Rotatable.getRotationState()` |
-| `Offset` | 3D 空间偏移 | `OffsetBakedModel` + `OffsetDecorator` |
+| `Offset` | 3D 空间偏移（零分配：预构建按朝向查找表 / 共享 `ZERO_OFFSET`） | `OffsetBakedModel` + `OffsetDecorator` |
 | `Layered` | 渲染层声明（CUTOUT/TRANSLUCENT） | `BlockRenderLayerMap` |
 | `SignTextProvider` | 文字层渲染能力 | `TextBakedModel` + `TextBlockRenderer` |
 | `GuiInteractive` | 客户端 GUI 交互 | `GuiScreenRegistry` + `UseBlockCallback` |

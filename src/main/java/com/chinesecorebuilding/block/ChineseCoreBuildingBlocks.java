@@ -266,8 +266,8 @@ public class ChineseCoreBuildingBlocks {
     public static final Block electrical_box01 = register("electrical_box01", new ElectricalBoxBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
     /** 配电箱02 */
     public static final Block electrical_box02 = register("electrical_box02", new ElectricalBoxBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
-    /** 配电箱03 */
-    public static final Block electrical_box03 = register("electrical_box03", new ElectricalBoxBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
+    /** 配电箱03（Y 轴抬升 4 像素） */
+    public static final Block electrical_box03 = register("electrical_box03", new ElectricalBoxBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque(), 4.0f));
     /** 应急电话亭 */
     public static final Block emergency_telephone_booth = register("emergency_telephone_booth", new EmergencyTelephoneBoothBlock(FabricBlockSettings.create().strength(4.0f).nonOpaque()));
     /** 消防栓 */

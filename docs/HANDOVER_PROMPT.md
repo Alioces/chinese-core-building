@@ -9,7 +9,7 @@
 |------|------|
 | **文档名称** | 项目交接提示词（架构与约定速查） |
 | **编写时间** | 2026-10-31 |
-| **最近修订** | 2026-12-03 |
+| **最近修订** | 2026-12-04 |
 | **作者** | Alioces &lt;1832321966@qq.com&gt; |
 | **审核人** | Alioces |
 | **文档状态** | 已审核，与现有方块/客户端代码同步 |
@@ -21,6 +21,7 @@
 | v1.0 | 2026-10-31 | Alioces | 初始编写 |
 | v1.1 | 2026-12-02 | Alioces | 修正 JDK 说明（17→21 统一）；更新长椅系列连接/贴图修复状态；补充 blockstate left/right 映射约定；补充 §7.10 模型标识解析陷阱 |
 | v1.2 | 2026-12-03 | Alioces | 长椅系列：bench01 right 端头改用独立端头贴图（左右端头几何镜像共用贴图）；26 个木材变种物品模型删除手写 JSON 改由数据生成统一输出（ItemDisplayScaleProvider 自动缩放，父模型回退兼容 dark_oak/pale_oak 双下划线命名） |
+| v1.3 | 2026-12-04 | Alioces | 街道设施性能优化：接口图 Offset 返回类型修正为 `float[]`；`Offset.getOffset` 零分配（默认 `ZERO_OFFSET` + 朝向查找表）；`StreetBlock` FACING_SHAPE_CACHE 形状缓存与 `buildFacingOffsetTable`；`EmergencyTelephoneBoothBlock` outline/collision 缓存消除掉刻 |
 
 ---
 
@@ -205,7 +206,8 @@ classDiagram
     }
     class Offset {
         <<interface>>
-        +getOffset(BlockState) → Vec3d
+        +getOffset(BlockState) → float[3]
+        ZERO_OFFSET: 共享空偏移常量
     }
 
     class Layered {
@@ -341,7 +343,7 @@ BlockEntityRenderer 管线通过 `createBlockEntityChain()` 获取完整装饰�
 | `SingleLineRoadSignBlock` | 继承 `RoadSignsBlock` + `GuiInteractive, BlockEntityProvider, SignTextProvider` | 路标 + 单行文字编辑（GUI 含 XYZ 位置框）。当前 `width_limit`、`weight_limit`、`height_limit`、`axle_weight_limit`、`km_h_and_no_entry` 均使用此类 |
 | `WineCabinetBlock` | `Directional, SubModelProvider, StatefulTextureProvider, LightEmissive, AnimatableModel, Layered` | 全能力展示：动态贴图 + 发光 + 动画。子模型部分已废弃 ⚠️ |
 | `TestSignBlock` | `Directional, Layered, GuiInteractive, BlockEntityProvider, SignTextProvider` | 文字渲染 + GUI 交互（公共文字功能参考实现，`multi_line`） |
-| `StreetBlock` | `Directional, Layered, Offset` | 街道设施方块统一基类（朝向 + CUTOUT + 偏移） |
+| `StreetBlock` | `Directional, Layered, Offset` | 街道设施方块统一基类（朝向 + CUTOUT + 偏移）。内置面向缓存：`buildFacingOffsetTable` 静态偏移查找表工具 + 按 (ShapePreset, FACING) 缓存的 `FACING_SHAPE_CACHE` 旋转后形状，子类实现零分配偏移 + 零重复形状重建 |
 | `BenchBlock` | 继承 `AbstractLineConnectingBlock` + `Layered` | 轴向左右连接长椅。`bench01`/`bench02`/`bench03` 三个 ID 共享本类，模型变体经 blockstate multipart 选择。blockstate 映射约定：`left=true → *-right`、`right=true → *-left`（几何左右与玩家语义互换，详见 §7.10） |
 | `BusStopPoleBlock` | 继承 `AbstractLineConnectingBlock` + `Layered` | 公交站柱：左右轴向动态连接，blockstate 沿用同一 left/right 映射约定 |
 | `Bench04Block` | 继承 `StreetBlock` | 独立长椅（无连接能力），对应 `bench04` |
@@ -495,7 +497,10 @@ Phase 2 (P1) 测试方块
 
 Phase 3 (P2) 缓存与优化
   ├─ 模型实例缓存 → 避免重复加载 UnbakedModel
-  └─ Quad 缓存    → 静态块跳过重复 bake
+  ├─ Quad 缓存    → 静态块跳过重复 bake
+  └─ ✅ 已完成：街道块形状/偏移缓存
+     ├─ Offset.getOffset 零分配：默认共享 ZERO_OFFSET，子类预构建按朝向查找表
+     └─ StreetBlock FACING_SHAPE_CACHE + EmergencyTelephoneBoothBlock outline/collision 缓存（消除 root.tick 掉刻）
 
 Phase 4 (P3) MultiBlock
   └─ MultiBlock BakedModel → 扫描相邻方块合并顶点

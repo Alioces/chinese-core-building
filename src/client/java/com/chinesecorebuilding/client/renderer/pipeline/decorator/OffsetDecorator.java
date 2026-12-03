@@ -86,13 +86,13 @@ public class OffsetDecorator implements BakedModelDecorator<Void>, BlockEntityDe
      * 从 BakedModelContext 中获取偏移量。
      *
      * @param context BakedModel 渲染上下文
-     * @return 偏移量数组 [dx, dy, dz]，非 Offset 方块返回 [0, 0, 0]
+     * @return 偏移量数组 [dx, dy, dz]，非 Offset 方块返回共享常量 {@link Offset#ZERO_OFFSET}
      */
     private float[] getOffset(BakedModelContext context) {
         var state = context.blockView().getBlockState(context.pos());
         if (state.getBlock() instanceof Offset offsetable) {
             return offsetable.getOffset(state);
         }
-        return new float[]{0, 0, 0};
+        return Offset.ZERO_OFFSET;
     }
 }

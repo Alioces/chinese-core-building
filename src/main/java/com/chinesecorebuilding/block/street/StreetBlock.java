@@ -11,9 +11,13 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.ShapeContext;
 import net.minecraft.state.StateManager;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.util.shape.VoxelShapes;
 import net.minecraft.world.BlockView;
+
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 街道设施方块基类。
@@ -50,6 +54,48 @@ import net.minecraft.world.BlockView;
  * @see Offset
  */
 public class StreetBlock extends CustomBlock implements Directional, Layered, Offset {
+
+    /**
+     * 朝向形状缓存键：(预设形状, 水平朝向)。
+     * 旋转后的最终 VoxelShape 只依赖这两项，与方块状态的其他属性无关。
+     */
+    private record FacingShapeKey(ShapePreset preset, Direction facing) {
+    }
+
+    /**
+     * 朝向形状全局缓存：按 (预设, 朝向) 缓存旋转后的最终体素形状，全局仅首次查询执行旋转/转体素。
+     * 街道设施仅含 FACING 一个状态属性，条目数 = 预设数 × 4，内存可忽略。
+     */
+    private static final Map<FacingShapeKey, VoxelShape> FACING_SHAPE_CACHE = new ConcurrentHashMap<>();
+
+    /** 零偏移向量常量，供无偏移场景直接返回（避免逐查询分配新数组）。 */
+    protected static final float[] ZERO_OFFSET = new float[]{0, 0, 0};
+
+    /**
+     * 构建按朝向索引的偏移量查找表（索引 = {@link Direction#ordinal()}）。
+     * <p>
+     * 统一映射规则：偏移量 zOffset 作用于模型自身坐标系的 Z 轴后方，随 {@code FACING}
+     * 旋转到对应世界轴向（SOUTH 为 +Z、NORTH 为 -Z、EAST 为 -X、WEST 为 +X），
+     * 与客户端 {@code RotationBakedModel} / {@code OffsetDecorator} 的变换顺序一致。
+     * DOWN / UP 不是水平朝向，永远不会出现，统一填零偏移。
+     * </p>
+     * <p>
+     * 返回的表在子类静态初始化时一次性构建，运行时按索引 O(1) 读取，杜绝逐查询分配新数组。
+     * </p>
+     *
+     * @param zOffset 模型自身 Z 轴后方的偏移量（单位：格，通常为负值）
+     * @return 6 元素查找表（按 Direction.ordinal() 索引）
+     */
+    protected static float[][] buildFacingOffsetTable(float zOffset) {
+        return new float[][]{
+                ZERO_OFFSET,               // DOWN（未使用）
+                ZERO_OFFSET,               // UP（未使用）
+                new float[]{0, 0, -zOffset}, // NORTH
+                new float[]{0, 0, zOffset},  // SOUTH
+                new float[]{zOffset, 0, 0},  // WEST
+                new float[]{-zOffset, 0, 0}  // EAST
+        };
+    }
 
     /**
      * 构造函数，初始化默认朝向。
@@ -100,7 +146,13 @@ public class StreetBlock extends CustomBlock implements Directional, Layered, Of
      * @return 按当前朝向旋转后的体素形状
      */
     protected VoxelShape getFacingShape(BlockState state, ShapePreset preset) {
-        return preset.toShape().rotateY(Math.toDegrees(getRotationAngle(state))).toVoxelShape();
+        Direction facing = state.contains(Directional.FACING) ? state.get(Directional.FACING) : Direction.NORTH;
+        return FACING_SHAPE_CACHE.computeIfAbsent(new FacingShapeKey(preset, facing),
+                key -> key.preset().toShape()
+                        // 与 Directional#getRotationAngle(弧度转度) 等价：rotation * 90°，
+                        // 直接以度为单位旋转，避免浮点换算误差并保持与渲染旋转一致
+                        .rotateY(directionToRotation(key.facing()) * 90.0)
+                        .toVoxelShape());
     }
 
     /**

@@ -1,5 +1,6 @@
 package com.chinesecorebuilding.block.street;
 
+import com.chinesecorebuilding.util.BlockUtil;
 import com.chinesecorebuilding.util.shape.ShapePreset;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.ShapeContext;
@@ -17,6 +18,12 @@ import net.minecraft.world.BlockView;
  */
 public class StreetLampPoleBlock extends StreetBlock {
 
+    /** 路灯杆朝向绑定的 Z 轴偏移量（单位：格），向后收缩 -10 像素以贴合灯座 */
+    private static final float POLE_Z_OFFSET = -BlockUtil.blockConstraint(10.0f);
+
+    /** 按朝向索引的偏移量查找表，静态初始化一次构建，运行时 O(1) 读取。 */
+    private static final float[][] FACING_OFFSETS = buildFacingOffsetTable(POLE_Z_OFFSET);
+
     /**
      * 构造函数。
      *
@@ -24,6 +31,18 @@ public class StreetLampPoleBlock extends StreetBlock {
      */
     public StreetLampPoleBlock(Settings settings) {
         super(settings);
+    }
+
+    /**
+     * 返回朝向绑定的渲染偏移：路灯杆固定于灯座一侧，
+     * 偏移方向随 {@code FACING} 旋转，保持在模型自身坐标系的 Z 轴后方。
+     *
+     * @param state 当前方块状态
+     * @return 三维偏移向量 float[]{X, Y, Z}
+     */
+    @Override
+    public float[] getOffset(BlockState state) {
+        return FACING_OFFSETS[state.get(FACING).ordinal()];
     }
 
     /**

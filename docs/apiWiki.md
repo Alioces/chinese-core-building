@@ -9,7 +9,7 @@
 |------|------|
 | **文档名称** | 方块能力接口 API 文档 |
 | **编写时间** | 2026-10-29 |
-| **最近修订** | 2026-12-03 |
+| **最近修订** | 2026-12-04 |
 | **作者** | Alioces &lt;1832321966@qq.com&gt; |
 | **审核人** | Alioces |
 | **文档状态** | 已审核，接口层次与当前代码一致 |
@@ -21,6 +21,7 @@
 | v1.0 | 2026-10-29 | Alioces | 初始编写 |
 | v1.1 | 2026-12-02 | Alioces | 补全接口层次图（烘焙链/连接/轴向接口）；新增 §4 模型烘焙链能力接口汇总 |
 | v1.2 | 2026-12-03 | Alioces | 同步长椅系列纹理变量约定（bench01 left/right 端头共享独立端头贴图、long 复用主系列贴图）；补充 `StatefulTextureProvider` 覆盖映射与物品模型统一数据生成状态 |
+| v1.3 | 2026-12-04 | Alioces | §3.3 Offset 同步零分配优化：`getOffset` 返回类型修正为 `float[]`、明确禁逐查询分配数组、推荐预构建朝向查找表（`StreetBlock.buildFacingOffsetTable`）与共享 `ZERO_OFFSET` 常量范式 |
 
 ---
 
@@ -139,7 +140,8 @@ classDiagram
 
     class Offset {
         <<interface>>
-        +getOffset(BlockState) → Vec3d
+        +getOffset(BlockState) → float[3]
+        ZERO_OFFSET: 共享空偏移常量
     }
 
     class Layered {
@@ -339,21 +341,25 @@ classDiagram
 
 | 方法 | 说明 |
 |------|------|
-| `getOffset(BlockState)` | 返回 `Vec3d`，单位为方块格（1.0 = 1 格） |
+| `getOffset(BlockState)` | 返回 `float[]{dx, dy, dz}`，单位为方块格（1.0 = 1 格） |
 
-**典型实现**（与 Directional 组合）：
+**零分配约定**：`getOffset` 处于渲染热路径（每帧/每块调用），**禁止每次调用分配新数组**。
+推荐预构建按朝向索引的偏移查找表（索引 = `Direction.ordinal()`），运行时 O(1) 读取；
+无偏移场景直接返回共享常量（接口默认实现已返回 `Offset.ZERO_OFFSET`）。
+
+**典型实现**（与 Directional 组合，基于 `StreetBlock.buildFacingOffsetTable`）：
 ```java
-public Vec3d getOffset(BlockState state) {
-    float ox = BlockUtil.blockConstraint(1.5f); // ≈ 0.09375 格
-    return switch (state.get(FACING)) {
-        case SOUTH -> new Vec3d(0, 0,  ox);
-        case NORTH -> new Vec3d(0, 0, -ox);
-        case EAST  -> new Vec3d( ox, 0, 0);
-        case WEST  -> new Vec3d(-ox, 0, 0);
-        default    -> Vec3d.ZERO;
-    };
+// 偏移量 zOffset 作用于模型自身坐标系的 Z 轴后方，随 FACING 旋转到对应世界轴向
+private static final float[][] FACING_OFFSETS = buildFacingOffsetTable(-0.09375f);
+
+@Override
+public float[] getOffset(BlockState state) {
+    return FACING_OFFSETS[state.get(FACING).ordinal()];
 }
 ```
+
+> 街道设施基类 `block/street/StreetBlock.java` 提供 `buildFacingOffsetTable(float)` 静态工具与
+> `ZERO_OFFSET` 共享常量，子类在静态初始化时一次性构建查找表，运行时零分配。
 
 ---
 
@@ -674,6 +680,8 @@ flowchart LR
 - **BakedModel 是全局共享缓存的**，bake 时执行一次
 - **emitBlockQuads 运行时的变换**只是在 RenderContext 上做 pushTransform → 矩阵乘法，**零额外 Draw call**
 - **装饰层（文字）的顶点**与模型本体走同一个 RenderContext，同样**零额外 Draw call**
+- **偏移零分配（2026-12-04）**：`getOffset` 处于渲染热路径，默认返回共享 `Offset.ZERO_OFFSET`，偏移方块预构建按朝向查找表，禁止逐查询分配 float 数组
+- **朝向形状缓存（2026-12-04）**：`StreetBlock` 按 (ShapePreset, FACING) 缓存旋转后形状、`EmergencyTelephoneBoothBlock` 按 BlockState 缓存 outline/collision 形状，碰撞/选择箱查询命中缓存而非重建体素形状
 
 ---
 
@@ -892,7 +900,7 @@ classDiagram
 - [ ] 构造函数：`setDefaultState(initDirection(getDefaultState()))`
 - [ ] `appendProperties`：显式调用 `Directional.super.appendProperties(builder)`
 - [ ] `getRenderLayerType()` 返回 CUTOUT（文字方块通常有透明区域）
-- [ ] `getOffset(BlockState)` 根据 FACING 返回正确的偏移
+- [ ] `getOffset(BlockState)` 根据 FACING 返回正确的偏移（用预构建查找表或常量，禁止 new float[]）
 - [ ] `createBlockEntity(pos, state)` 返回正确类型的 TextBlockEntity 子类
 - [ ] `getBlockEntityType()` 返回注册的 BlockEntityType
 - [ ] **注册时 BlockEntityType 的 factory 必须与构造函数签名匹配（三元 `(type, pos, state)`）**

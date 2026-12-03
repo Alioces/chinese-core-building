@@ -11,28 +11,37 @@ import net.minecraft.block.BlockState;
  * 不硬编码任何偏移映射，遵循开闭原则。
  * </p>
  * <p>
- * 使用方式：
+ * 使用方式（零分配约定）：
  * <pre>
  * public class MyBlock extends CustomBlock implements Directional, Offset {
- *     private float OFFSET = BlockUtil.blockConstraint(3.5f);
+ *     static final float OFFSET = BlockUtil.blockConstraint(3.5f);
+ *     // 预构建按朝向索引的偏移查找表（索引 = Direction.ordinal()），运行时零分配
+ *     static final float[][] FACING_OFFSETS = {
+ *             // DOWN, UP, NORTH, SOUTH, EAST, WEST
+ *             ZERO_OFFSET, ZERO_OFFSET,
+ *             new float[]{0, 0, -OFFSET},
+ *             new float[]{0, 0,  OFFSET},
+ *             new float[]{-OFFSET, 0, 0},
+ *             new float[]{ OFFSET, 0, 0},
+ *     };
  *     &#64;Override
  *     public float[] getOffset(BlockState state) {
- *         return switch (state.get(FACING)) {
- *             case SOUTH -> new float[]{0, 0, -OFFSET};
- *             case NORTH -> new float[]{0, 0,  OFFSET};
- *             case EAST  -> new float[]{-OFFSET, 0, 0};
- *             case WEST  -> new float[]{ OFFSET, 0, 0};
- *             default    -> new float[]{0, 0, 0};
- *         };
+ *         return FACING_OFFSETS[state.get(FACING).ordinal()];
  *     }
  * }
  * </pre>
+ * <p>
+ * 偏移查找表为静态不可变数据，一次性构建后只读共享，禁止在 {@code getOffset} 中每次调用 new 数组
+ * （该方法处于渲染热路径，逐查询分配会引发 GC 压力与掉刻）。
  * </p>
  *
  * @see Directional
  * @see com.chinesecorebuilding.client.model.postProcessing.OffsetBakedModel
  */
 public interface Offset extends ModelWorldTransformer {
+
+    /** 共享的零偏移常量：消费端只读，替换逐查询分配新数组。 */
+    float[] ZERO_OFFSET = new float[]{0, 0, 0};
 
     /**
      * 根据方块状态计算渲染偏移量。
@@ -46,9 +55,9 @@ public interface Offset extends ModelWorldTransformer {
      * </p>
      *
      * @param state 当前方块状态
-     * @return 偏移量数组 {@code {dx, dy, dz}}，默认返回 {@code {0, 0, 0}}（不偏移）
+     * @return 偏移量数组 {@code {dx, dy, dz}}，默认返回共享常量 {@link #ZERO_OFFSET}（不偏移）
      */
     default float[] getOffset(BlockState state) {
-        return new float[]{0, 0, 0};
+        return ZERO_OFFSET;
     }
 }
