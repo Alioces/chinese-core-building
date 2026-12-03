@@ -214,6 +214,14 @@ flowchart TD
 | 长椅系列模型纹理变量修复 | bench01/02/03 全部变体模型的 `#missing` 纹理变量替换为已定义的 `#0`，补全纹理路径命名空间前缀，根治不触发连接的方块也紫黑的问题 |
 | blockstate left/right 映射约定 | bench01/02/03 与 bus_stop_pole 统一采用 `left=true → *-right` 模型、`right=true → *-left` 模型的映射（详见 apiWiki §3.10） |
 
+**2026-12-03 修复补充（长椅系列收尾）**：
+
+| 修复项 | 说明 |
+|--------|------|
+| bench01 right 端头贴图修正 | right 端头模型变量 `#2` 改用独立端头贴图 `bench01-left_{wood}_2`（left/right 几何互为镜像，共用唯一端头贴图），修复两侧连接端头视觉重复 |
+| 26 个物品模型统一走数据生成 | 删除 `models/item` 下全部手写长椅物品模型 JSON（13×2 变种），改由 `ItemDisplayScaleProvider` 按包围盒自动计算 `display.gui` 缩放，全变种物品风格统一 |
+| 父模型逐段回退 | `resolveInheritedBaseModelPath()` 从末尾 `_` 逐段剥离回退查找基础模型路径，兼容 `dark_oak`/`pale_oak` 等双下划线木材名的变体物品模型包围盒计算 |
+
 ### 3.2 待完成项 🚧
 
 | 组件 | 缺失部分 | 影响 |
