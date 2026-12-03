@@ -352,10 +352,12 @@ public class ChineseCoreBuildingBlocks {
      * 初始化入口。
      * <p>
      * 调用此方法会触发类加载，使所有静态常量（方块实例）被初始化并注册。
+     * 同时触发长椅木材变种的批量注册（bench01 / bench02 各 13 种木材）。
      * 由 {@link ChineseCoreBuildingMod#onInitialize()} 调用。
      * </p>
      */
     public static void initialize() {
-        // 无需额外逻辑，类加载时静态字段会自动初始化
+        // 批量注册 bench01 / bench02 的木材变种（共 26 个独立方块）
+        BenchWoodVariant.registerAll();
     }
 }

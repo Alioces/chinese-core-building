@@ -1,6 +1,7 @@
 package com.chinesecorebuilding.group;
 
 import com.chinesecorebuilding.block.ChineseCoreBuildingBlocks;
+import com.chinesecorebuilding.block.street.BenchWoodVariant;
 import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
 import net.minecraft.item.ItemGroup;
 import net.minecraft.item.ItemStack;
@@ -159,10 +160,6 @@ public class ChineseCoreBuildingGroups {
                         entries.add(ChineseCoreBuildingBlocks.bus_stop_roof.asItem());
                         entries.add(ChineseCoreBuildingBlocks.bus_stop_roof_bracket.asItem());
                         entries.add(ChineseCoreBuildingBlocks.bus_stop_pole.asItem());
-                        entries.add(ChineseCoreBuildingBlocks.bench01.asItem());
-                        entries.add(ChineseCoreBuildingBlocks.bench02.asItem());
-                        entries.add(ChineseCoreBuildingBlocks.bench03.asItem());
-                        entries.add(ChineseCoreBuildingBlocks.bench04.asItem());
                         entries.add(ChineseCoreBuildingBlocks.monitor01.asItem());
                         entries.add(ChineseCoreBuildingBlocks.warninglight.asItem());
                         entries.add(ChineseCoreBuildingBlocks.utility_pole.asItem());
@@ -189,6 +186,37 @@ public class ChineseCoreBuildingGroups {
                         entries.add(ChineseCoreBuildingBlocks.traffic_pole_base01.asItem());
                         entries.add(ChineseCoreBuildingBlocks.traffic_pole_horizontal01.asItem());
                         entries.add(ChineseCoreBuildingBlocks.traffic_pole_horizontal02.asItem());
+                    })
+                    .build()
+    );
+
+    /**
+     * 桌椅物品组。
+     * <p>
+     * 在创造模式物品栏中显示为一个独立标签页，包含所有长椅方块。
+     * </p>
+     * <ul>
+     *     <li>图标：长椅01 方块（{@link ChineseCoreBuildingBlocks#bench01}）</li>
+     *     <li>显示名称：翻译键 {@code itemGroup.chinese-core-building.group.bench}</li>
+     *     <li>内容：原版 bench01~04 + bench01/bench02 的 13 种木材变种（共 30 个方块）</li>
+     * </ul>
+     */
+    public static final ItemGroup BENCH_GROUP = Registry.register(
+            Registries.ITEM_GROUP,
+            id("bench_group"),
+            FabricItemGroup.builder()
+                    .icon(() -> new ItemStack(ChineseCoreBuildingBlocks.bench01))
+                    .displayName(Text.translatable(MOD_GROUP + "bench"))
+                    .entries((context, entries) -> {
+                        entries.add(ChineseCoreBuildingBlocks.bench01.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.bench02.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.bench03.asItem());
+                        entries.add(ChineseCoreBuildingBlocks.bench04.asItem());
+
+                        for (String wood : BenchWoodVariant.WOOD_TYPES) {
+                            entries.add(Registries.BLOCK.get(id("bench01_" + wood)).asItem());
+                            entries.add(Registries.BLOCK.get(id("bench02_" + wood)).asItem());
+                        }
                     })
                     .build()
     );
