@@ -35,13 +35,24 @@ public enum ShapePreset {
     SLAB_TOP(List.of(PixelBox.of(0, 8, 0, 16, 16, 16))),
 
     /**
-     * 竖直活板门：竖立在格内的薄板。
+     * 竖直活板门（居中版）：竖立在格内中央的薄板。
      * <p>
      * 默认板面朝南北方向（Z 轴方向厚 3 像素、居中），y 占满整格、x 占满整格；
-     * 需要其他朝向时通过 {@link BlockShape#rotateY(double)} 旋转即可。
+     * 适合浮空或悬挑结构中的独立隔板。需要其他朝向时通过
+     * {@link BlockShape#rotateY(double)} 旋转即可。
      * </p>
      */
     TRAPDOOR_VERTICAL(List.of(PixelBox.of(0, 0, 6.5, 16, 16, 9.5))),
+
+    /**
+     * 竖直活板门（贴面版）：紧贴方块表面的薄板。
+     * <p>
+     * 默认板面紧贴南面（+Z 方向，Z 轴厚 3 像素、位于 13~16），y 占满整格、x 占满整格；
+     * 适合贴墙的门牌、护板等表面结构。需要其他朝向时通过
+     * {@link BlockShape#rotateY(double)} 旋转即可，旋转后板面贴合对应的朝向墙壁。
+     * </p>
+     */
+    TRAPDOOR_VERTICAL_WALL(List.of(PixelBox.of(0, 0, 13, 16, 16, 16))),
 
     /**
      * 平铺活板门：水平平铺在地面的薄板（关闭状态的活板门）。

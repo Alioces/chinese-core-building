@@ -37,11 +37,11 @@ public class GreenBeltGuardrailBlock extends StreetBlock {
      * @param world   世界视图
      * @param pos     方块位置
      * @param context 形状上下文
-     * @return 随朝向旋转后的竖直活板门预设选择箱
+     * @return 随朝向旋转后的贴面竖直活板门预设选择箱
      */
     @Override
     public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return getFacingShape(state, ShapePreset.TRAPDOOR_VERTICAL);
+        return getFacingShape(state, ShapePreset.TRAPDOOR_VERTICAL_WALL);
     }
 
     /**
@@ -51,10 +51,10 @@ public class GreenBeltGuardrailBlock extends StreetBlock {
      * @param world   世界视图
      * @param pos     方块位置
      * @param context 形状上下文
-     * @return 随朝向旋转后的竖直活板门预设碰撞箱
+     * @return 随朝向旋转后的贴面竖直活板门预设碰撞箱
      */
     @Override
     public VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
-        return getFacingShape(state, ShapePreset.TRAPDOOR_VERTICAL);
+        return getFacingShape(state, ShapePreset.TRAPDOOR_VERTICAL_WALL);
     }
 }
