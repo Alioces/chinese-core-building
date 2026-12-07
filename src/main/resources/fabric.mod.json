@@ -15,6 +15,7 @@
 	"license": "CC0-1.0",
 	"icon": "assets/chinese-core-building/icon.png",
 	"environment": "*",
+	"accessWidener": "chinese-core-building.accesswidener",
 	"entrypoints": {
 		"main": [
           "com.chinesecorebuilding.ChineseCoreBuildingMod"
@@ -26,13 +27,6 @@
 			"com.chinesecorebuilding.client.ChineseCoreBuildingDataGenerator"
 		]
 	},
-	"mixins": [
-		"chinese-core-building.mixins.json",
-		{
-			"config": "chinese-core-building.client.mixins.json",
-			"environment": "client"
-		}
-	],
 	"depends": {
 		"fabricloader": ">=0.16.0",
 		"minecraft": "~1.20.1",

@@ -12,7 +12,6 @@ import net.minecraft.client.texture.SpriteAtlasTexture;
 import net.minecraft.client.util.SpriteIdentifier;
 import net.minecraft.util.Identifier;
 
-import java.lang.reflect.Field;
 import java.util.Map;
 
 /**
@@ -36,16 +35,12 @@ import java.util.Map;
  * </p>
  * <p>
  * 技术说明：1.20.1 的 {@link JsonUnbakedModel} 没有公开的 setTexture 方法（该 API 为
- * 1.21+ 新增），因此通过反射读取受保护的 textureMap 字段引用后直接修改 Map 内容。
+ * 1.21+ 新增），因此直接访问被 Access Widener 放开的 textureMap 字段引用后修改 Map 内容。
+ * 旧实现使用反射 getDeclaredField("textureMap")，但 Yarn 字段名在打包重映射为
+ * intermediary 命名后反射必然失败（NoSuchFieldException），已改用 Access Widener。
  * </p>
  */
 public final class TextureOverrideModelLoader {
-
-    /** textureMap 字段名（Yarn 映射下的 JsonUnbakedModel 字段）。 */
-    private static final String TEXTURE_MAP_FIELD_NAME = "textureMap";
-
-    /** textureMap 字段索引（反射句柄复用，避免每次加载都执行反射查询）。 */
-    private static final Field TEXTURE_MAP_FIELD = findTextureMapField();
 
     /** 单个工具类不允许实例化。 */
     private TextureOverrideModelLoader() {}
@@ -108,10 +103,6 @@ public final class TextureOverrideModelLoader {
      * @param overrides 纹理变量 → 贴图路径 映射
      */
     private static void applyToTextureMap(JsonUnbakedModel jsonModel, Map<String, String> overrides) {
-        Map<String, Either<SpriteIdentifier, String>> textureMap = readTextureMap(jsonModel);
-        if (textureMap == null) {
-            return;
-        }
         for (Map.Entry<String, String> entry : overrides.entrySet()) {
             String variable = entry.getKey();
             // 去掉变量名上的 # 前缀（textureMap 的 key 不带前缀）
@@ -122,39 +113,8 @@ public final class TextureOverrideModelLoader {
             if (textureId == null) {
                 continue;
             }
-            textureMap.put(variable, Either.left(new SpriteIdentifier(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE, textureId)));
-        }
-    }
-
-    /**
-     * 反射读取模型的 textureMap 字段。
-     *
-     * @param jsonModel 未烘焙的 Json 模型
-     * @return textureMap 引用，反射失败时返回 null（优雅降级：保持原贴图）
-     */
-    @SuppressWarnings("unchecked")
-    private static Map<String, Either<SpriteIdentifier, String>> readTextureMap(JsonUnbakedModel jsonModel) {
-        try {
-            return (Map<String, Either<SpriteIdentifier, String>>) TEXTURE_MAP_FIELD.get(jsonModel);
-        } catch (IllegalAccessException e) {
-            // 字段非 public 但已 setAccessible(true)；此处仅做防御性兜底
-            return null;
-        }
-    }
-
-    /**
-     * 定位 textureMap 字段。
-     *
-     * @return 可访问的字段句柄
-     */
-    private static Field findTextureMapField() {
-        try {
-            Field field = JsonUnbakedModel.class.getDeclaredField(TEXTURE_MAP_FIELD_NAME);
-            field.setAccessible(true);
-            return field;
-        } catch (NoSuchFieldException e) {
-            // 反射失败时返回改用空映射（get 时返回 null），依赖方优雅降级
-            throw new IllegalStateException("无法定位 JsonUnbakedModel.textureMap 字段", e);
+            // 直接写入被 Access Widener 放开的 textureMap 字段（只读引用 + 修改内容）
+            jsonModel.textureMap.put(variable, Either.left(new SpriteIdentifier(SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE, textureId)));
         }
     }
 }

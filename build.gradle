@@ -29,6 +29,10 @@ repositories {
 loom {
 	splitEnvironmentSourceSets()
 
+	// Access Widener：放开 JsonUnbakedModel.textureMap 字段访问权限，
+	// 替代反射方案（反射的 Yarn 字段名在打包后不会随 intermediary 重映射而失效）。
+	accessWidenerPath = file("src/main/resources/chinese-core-building.accesswidener")
+
 	mods {
 		"chinese-core-building" {
 			sourceSet sourceSets.main
