@@ -1,6 +1,7 @@
 package com.chinesecorebuilding.client.gui;
 
 import com.chinesecorebuilding.block.entity.TextLine;
+import com.chinesecorebuilding.util.text.TextStylePreset;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
@@ -102,9 +103,11 @@ public class SimpleTextScreen extends BaseSingleLineTextScreen {
         builder.position(position);
         int color;
         try {
-            color = Integer.parseInt(colorField.getText().trim(), 16) | 0xFF000000;
+            color = Integer.parseInt(colorField.getText().trim(), 16) | TextStylePreset.OPAQUE_MASK;
         } catch (NumberFormatException e) {
-            color = 0xFFFFFFFF;
+            // 解析失败统一回退到 FALLBACK_COLOR（灰色 0xFF808080），
+            // 与 AbstractTextScreen 的兜底行为保持一致，消除原白色(0xFFFFFFFF)的不一致。
+            color = TextStylePreset.FALLBACK_COLOR;
         }
         builder.color(color);
         builder.scale(parseFloatSafe(scaleField.getText(), DEFAULT_SCALE));

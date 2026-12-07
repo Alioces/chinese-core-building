@@ -8,9 +8,11 @@ import com.chinesecorebuilding.client.renderer.pipeline.api.BlockEntityDecorator
 import com.chinesecorebuilding.client.renderer.pipeline.api.UnifiedRenderDecorator;
 import com.chinesecorebuilding.client.renderer.pipeline.context.BakedModelContext;
 import com.chinesecorebuilding.client.renderer.pipeline.context.BlockEntityRendererContext;
+import com.chinesecorebuilding.util.text.TextStylePreset;
 import net.minecraft.block.BlockState;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.text.OrderedText;
+import net.minecraft.text.Text;
 import net.minecraft.util.math.Vec3d;
 
 import java.util.List;
@@ -33,11 +35,6 @@ import java.util.function.Function;
  * </p>
  */
 public class TextDecorator implements BakedModelDecorator<Void>, BlockEntityDecorator<Void> {
-
-    /**
-     * 缩放因子：0.02 ≈ 1px/16单位。
-     */
-    private static final float SCALE_FACTOR = 0.02f;
 
     /**
      * Minecraft 字体渲染器。
@@ -162,13 +159,14 @@ public class TextDecorator implements BakedModelDecorator<Void>, BlockEntityDeco
      * 渲染单行文字。
      * <p>
      * 每行独立 push/pop，保证 transform 不污染外层。
-     * 位置用 line.position（局部坐标 0~1），
-     * 缩放 0.02 ≈ 1px/16单位，Y 轴取反（屏幕坐标向下 vs 世界坐标向上）。
+     * 位置用 line.position（局部坐标 0~1），缩放因子与发光亮度等渲染参数统一由
+     * {@link TextStylePreset} 提供，Y 轴取反（屏幕坐标向下 vs 世界坐标向上）。
      * </p>
      * <p>
      * 文字默认朝向 -Z 方向（面向方块内部），需要绕 Y 轴旋转 180° 使其面向外部玩家。
-     * 文字发光（glowing=true）时强制满亮度 0xFFFF，绕过方块实际接收到的光照，
-     * 实现自发光效果。非发光文字使用方块实际收到的亮度，与方块本体一致。
+     * 文字发光（glowing=true）时强制满亮度 {@link TextStylePreset#GLOW_LIGHT_LEVEL}，
+     * 绕过方块实际接收到的光照，实现自发光效果。非发光文字使用方块实际收到的亮度，
+     * 与方块本体一致。
      * </p>
      *
      * @param line    文字行
@@ -180,40 +178,46 @@ public class TextDecorator implements BakedModelDecorator<Void>, BlockEntityDeco
             return;
         }
 
-        Vec3d pos = line.position() != null ? line.position() : TextLine.DEFAULT_POSITION;
+        // 渲染前套用默认字体：字体统一由 TextStylePreset 管理，改一处全局生效。
+        // 当前文字体系不生成携带自定义字体的富文本，无条件覆盖不会破坏已有内容。
+        Text text = TextStylePreset.applyDefaultFont(line.text());
+
+        Vec3d pos = line.position() != null ? line.position() : TextStylePreset.DEFAULT_POSITION;
 
         context.matrices().push();
         context.matrices().translate(pos.x, pos.y, pos.z);
 
-        float scale = SCALE_FACTOR * line.scale();
+        // 渲染缩放因子由 TextStylePreset.RENDER_SCALE_FACTOR 统一提供（0.02 ≈ 1px/16单位）
+        float scale = TextStylePreset.RENDER_SCALE_FACTOR * line.scale();
 
         // 绕 Y 轴旋转 180°，使文字面向外部玩家（TextRenderer 默认朝向 -Z，旋转后朝向 +Z）
         context.matrices().multiply(new org.joml.Quaternionf().rotateY((float) Math.PI));
 
         context.matrices().scale(scale, -scale, scale);
 
-        float width = renderer.getWidth(line.text());
+        float width = renderer.getWidth(text);
         context.matrices().translate(-width / 2.0f, 0, 0);
 
         int color = line.color();
         boolean glowing = line.glowing();
-        int effectiveLight = glowing ? 0xFFFF : context.light();
+        // 发光文字强制满亮度 GLOW_LIGHT_LEVEL，绕过方块实际光照实现自发光
+        int effectiveLight = glowing ? TextStylePreset.GLOW_LIGHT_LEVEL : context.light();
 
         if (glowing) {
-            OrderedText ordered = renderer.wrapLines(line.text(), Integer.MAX_VALUE)
+            OrderedText ordered = renderer.wrapLines(text, Integer.MAX_VALUE)
                     .stream().findFirst().orElse(OrderedText.EMPTY);
             renderer.drawWithOutline(
                     ordered, 0, 0, color,
-                    0xFF000000 | (color & 0xFFFFFF),
+                    TextStylePreset.OPAQUE_MASK | (color & 0xFFFFFF),
                     context.matrices().peek().getPositionMatrix(), context.vertexConsumers(),
                     effectiveLight
             );
         } else {
-            // shadow 参数传 false：关闭文字投影，使字形边缘保持纯净。
+            // TextStylePreset.RENDER_SHADOW = false：关闭文字投影，使字形边缘保持纯净。
             // 路标文字是贴在板面上的"印刷字"，投影会在浅色板面上形成深色描边，
             // 既降低可读性又与真实路牌观感不符；关闭后字形直接以 line.color 填充。
             renderer.draw(
-                    line.text(), 0, 0, color, false,
+                    text, 0, 0, color, TextStylePreset.RENDER_SHADOW,
                     context.matrices().peek().getPositionMatrix(), context.vertexConsumers(),
                     TextRenderer.TextLayerType.NORMAL,
                     0, effectiveLight

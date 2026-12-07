@@ -2,6 +2,7 @@ package com.chinesecorebuilding.client.gui;
 
 import com.chinesecorebuilding.block.entity.TextLine;
 import com.chinesecorebuilding.client.SignBlockClientService;
+import com.chinesecorebuilding.util.text.TextStylePreset;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
@@ -170,12 +171,12 @@ public abstract class AbstractTextScreen extends Screen {
         );
         int color;
         try {
-            color = Integer.parseInt(colorField.getText().trim(), 16) | 0xFF000000;
+            color = Integer.parseInt(colorField.getText().trim(), 16) | TextStylePreset.OPAQUE_MASK;
         } catch (NumberFormatException e) {
-            color = 0xFF808080;
+            color = TextStylePreset.FALLBACK_COLOR;
         }
         builder.color(color);
-        builder.scale(parseFloatSafe(scaleField.getText(), 1.0f));
+        builder.scale(parseFloatSafe(scaleField.getText(), TextStylePreset.DEFAULT_SCALE));
         builder.glowing(current.glowing());
         editingLines.set(index, builder.build());
     }
@@ -210,11 +211,11 @@ public abstract class AbstractTextScreen extends Screen {
      * @param index   文字行索引（用于获取当前颜色）
      */
     protected void drawColorPreview(DrawContext context, int index) {
-        int color = 0xFF808080;
+        int color = TextStylePreset.FALLBACK_COLOR;
         try {
             String hex = colorField.getText().trim();
             if (!hex.isEmpty()) {
-                color = Integer.parseInt(hex, 16) | 0xFF000000;
+                color = Integer.parseInt(hex, 16) | TextStylePreset.OPAQUE_MASK;
             } else if (index >= 0 && index < editingLines.size()) {
                 color = editingLines.get(index).color();
             }

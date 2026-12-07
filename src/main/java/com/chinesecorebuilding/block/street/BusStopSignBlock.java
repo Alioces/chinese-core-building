@@ -5,6 +5,7 @@ import com.chinesecorebuilding.block.entity.TextBlockEntity;
 import com.chinesecorebuilding.block.entity.TextLine;
 import com.chinesecorebuilding.block.properties.GuiInteractive;
 import com.chinesecorebuilding.block.properties.model.SignTextProvider;
+import com.chinesecorebuilding.util.text.TextStylePreset;
 import net.minecraft.block.BlockEntityProvider;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.entity.BlockEntity;
@@ -47,17 +48,14 @@ public class BusStopSignBlock extends StreetBlock
     /** 默认文字位置 Y 分量（方块局部坐标，中上方）。 */
     private static final double DEFAULT_TEXT_Y = 0.7;
 
-    /** 默认文字位置 Z 分量（方块局部坐标，略外露）。 */
+    /**
+     * 默认文字位置 Z 分量（方块局部坐标，略外露）。
+     * <p>
+     * <b>注意</b>：位置属于方块专属几何布局，不纳入全局样式预设
+     * {@link TextStylePreset}；颜色、缩放、发光的默认值统一委托该预设。
+     * </p>
+     */
     private static final double DEFAULT_TEXT_Z = 1.01;
-
-    /** 默认文字颜色：黑色（0x000000）。 */
-    private static final int DEFAULT_TEXT_COLOR = 0x000000;
-
-    /** 默认文字缩放：1.0（不缩放）。 */
-    private static final float DEFAULT_TEXT_SCALE = 1.0f;
-
-    /** 默认文字发光状态：关闭。 */
-    private static final boolean DEFAULT_TEXT_GLOWING = false;
 
     /**
      * 构造函数。
@@ -87,7 +85,7 @@ public class BusStopSignBlock extends StreetBlock
     }
 
     /**
-     * 构建默认文字行，内容为空，外观用类内默认常量。
+     * 构建默认文字行，内容为空，位置用方块专属常量，外观委托 {@link TextStylePreset}。
      *
      * @return 默认 TextLine 实例
      */
@@ -95,9 +93,9 @@ public class BusStopSignBlock extends StreetBlock
         return TextLine.builder()
                 .text(Text.literal(""))
                 .position(DEFAULT_TEXT_X, DEFAULT_TEXT_Y, DEFAULT_TEXT_Z)
-                .color(DEFAULT_TEXT_COLOR)
-                .scale(DEFAULT_TEXT_SCALE)
-                .glowing(DEFAULT_TEXT_GLOWING)
+                .color(TextStylePreset.DEFAULT_COLOR)
+                .scale(TextStylePreset.DEFAULT_SCALE)
+                .glowing(TextStylePreset.DEFAULT_GLOWING)
                 .build();
     }
 

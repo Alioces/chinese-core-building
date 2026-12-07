@@ -9,6 +9,7 @@ import com.chinesecorebuilding.block.properties.RenderLayerType;
 import com.chinesecorebuilding.block.properties.model.Directional;
 import com.chinesecorebuilding.block.properties.model.Layered;
 import com.chinesecorebuilding.block.properties.model.SignTextProvider;
+import com.chinesecorebuilding.util.text.TextStylePreset;
 import net.fabricmc.fabric.api.object.builder.v1.block.FabricBlockSettings;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.minecraft.block.Block;
@@ -169,9 +170,9 @@ public class SimpleTextSignBlock extends CustomBlock
         TextLine initialLine = TextLine.builder()
                 .text(Text.literal(""))
                 .position(textPos)
-                .color(0x000000)
-                .scale(1.0f)
-                .glowing(false)
+                .color(TextStylePreset.DEFAULT_COLOR)
+                .scale(TextStylePreset.DEFAULT_SCALE)
+                .glowing(TextStylePreset.DEFAULT_GLOWING)
                 .build();
         entity.setLines(List.of(initialLine));
         return entity;

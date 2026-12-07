@@ -2,6 +2,7 @@ package com.chinesecorebuilding.client.gui;
 
 import com.chinesecorebuilding.block.entity.TextLine;
 import com.chinesecorebuilding.client.SignBlockClientService;
+import com.chinesecorebuilding.util.text.TextStylePreset;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
@@ -108,14 +109,14 @@ public abstract class BaseSingleLineTextScreen extends AbstractTextScreen {
     /** 默认文字位置 Z 分量，引用 {@link TextLine#DEFAULT_POSITION}。 */
     protected static final double DEFAULT_POS_Z = TextLine.DEFAULT_POSITION.z;
 
-    /** 默认文字颜色。 */
-    protected static final int DEFAULT_COLOR = 0x000000;
+    /** 默认文字颜色，由 {@link TextStylePreset#DEFAULT_COLOR} 统一提供。 */
+    protected static final int DEFAULT_COLOR = TextStylePreset.DEFAULT_COLOR;
 
-    /** 默认文字缩放。 */
-    protected static final float DEFAULT_SCALE = 1.0f;
+    /** 默认文字缩放，由 {@link TextStylePreset#DEFAULT_SCALE} 统一提供。 */
+    protected static final float DEFAULT_SCALE = TextStylePreset.DEFAULT_SCALE;
 
-    /** 默认发光状态。 */
-    protected static final boolean DEFAULT_GLOWING = false;
+    /** 默认发光状态，由 {@link TextStylePreset#DEFAULT_GLOWING} 统一提供。 */
+    protected static final boolean DEFAULT_GLOWING = TextStylePreset.DEFAULT_GLOWING;
 
     /**
      * 构造函数。

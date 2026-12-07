@@ -8,6 +8,7 @@ import com.chinesecorebuilding.block.entity.TextLine;
 import com.chinesecorebuilding.block.properties.GuiInteractive;
 import com.chinesecorebuilding.block.properties.model.SignTextProvider;
 import com.chinesecorebuilding.util.OffsetFunction;
+import com.chinesecorebuilding.util.text.TextStylePreset;
 import net.minecraft.block.BlockEntityProvider;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.entity.BlockEntity;
@@ -54,23 +55,19 @@ public class SingleLineRoadSignBlock extends RoadSignsBlock
      * 在 {@link #createBlockEntity} 中作为初始行的位置播种，
      * 使 GUI 打开时直接沿用此值，无需用户手动填写。
      * </p>
+     * <p>
+     * <b>注意</b>：位置属于<b>方块专属几何布局</b>（不同型号路标板面不同），
+     * 不纳入全局样式预设 {@link TextStylePreset}；而颜色、缩放、发光的默认值
+     * 统一委托该预设，保证"改一个颜色全局生效"。
+     * </p>
      */
     private static final double DEFAULT_TEXT_X = 0.5;
 
     /** 默认文字位置 Y 分量（方块局部坐标）。 */
     private static final double DEFAULT_TEXT_Y = 0.6;
 
-    /** 默认文字位置 Z 分量（方块局部坐标）。 */
+    /** 默认文字位置 Z 分量（方块局部坐标，路标板面测试值）。 */
     private static final double DEFAULT_TEXT_Z = 0.9;
-
-    /** 默认文字颜色：黑色（0x000000）。 */
-    private static final int DEFAULT_TEXT_COLOR = 0x000000;
-
-    /** 默认文字缩放：1.0（不缩放）。 */
-    private static final float DEFAULT_TEXT_SCALE = 1.0f;
-
-    /** 默认文字发光状态：关闭。 */
-    private static final boolean DEFAULT_TEXT_GLOWING = false;
 
     /**
      * 构造函数，使用默认偏移（1.5 单位水平 + 0 Y 偏移）。
@@ -125,7 +122,7 @@ public class SingleLineRoadSignBlock extends RoadSignsBlock
      * 构建默认文字行。
      * <p>
      * 内容为空字符串，位置使用 {@link #DEFAULT_TEXT_X} / {@link #DEFAULT_TEXT_Y} /
-     * {@link #DEFAULT_TEXT_Z}，其余外观属性取类内默认常量。
+     * {@link #DEFAULT_TEXT_Z}，颜色、缩放、发光委托 {@link TextStylePreset} 的默认值。
      * </p>
      *
      * @return 默认 TextLine 实例
@@ -134,9 +131,9 @@ public class SingleLineRoadSignBlock extends RoadSignsBlock
         return TextLine.builder()
                 .text(Text.literal(""))
                 .position(DEFAULT_TEXT_X, DEFAULT_TEXT_Y, DEFAULT_TEXT_Z)
-                .color(DEFAULT_TEXT_COLOR)
-                .scale(DEFAULT_TEXT_SCALE)
-                .glowing(DEFAULT_TEXT_GLOWING)
+                .color(TextStylePreset.DEFAULT_COLOR)
+                .scale(TextStylePreset.DEFAULT_SCALE)
+                .glowing(TextStylePreset.DEFAULT_GLOWING)
                 .build();
     }
 

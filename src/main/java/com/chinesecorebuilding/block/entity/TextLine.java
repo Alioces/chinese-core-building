@@ -1,5 +1,6 @@
 package com.chinesecorebuilding.block.entity;
 
+import com.chinesecorebuilding.util.text.TextStylePreset;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.nbt.NbtElement;
 import net.minecraft.text.Text;
@@ -33,6 +34,7 @@ import net.minecraft.util.math.Vec3d;
  *
  * @see TextBlockEntity
  * @see com.chinesecorebuilding.block.properties.model.SignTextProvider
+ * @see com.chinesecorebuilding.util.text.TextStylePreset
  */
 public record TextLine(
         Text text,
@@ -49,16 +51,23 @@ public record TextLine(
      * 当颜色字段缺失或解析失败时使用此默认值。
      * 灰色在深色和浅色方块表面上均可见。
      * </p>
+     * <p>
+     * 语义上属于「兜底」值，直接委托 {@link TextStylePreset#FALLBACK_COLOR}，
+     * 保证与其他模块的兜底颜色访问同一单一数据源。
+     * </p>
      */
-    public static final int DEFAULT_COLOR = 0xFF808080;
+    public static final int DEFAULT_COLOR = TextStylePreset.FALLBACK_COLOR;
 
     /**
      * 默认缩放：1.0（不缩放）。
      * <p>
      * 当缩放字段缺失或值小于等于 0 时使用此默认值。
      * </p>
+     * <p>
+     * 委托 {@link TextStylePreset#DEFAULT_SCALE}，保证缩放默认值全局唯一。
+     * </p>
      */
-    public static final float DEFAULT_SCALE = 1.0f;
+    public static final float DEFAULT_SCALE = TextStylePreset.DEFAULT_SCALE;
 
     /**
      * 默认位置：+Z 面前方 (0.5, 0.6, 1.01)。
@@ -66,8 +75,12 @@ public record TextLine(
      * 表示文字行默认显示在方块 +Z 面的前方，避免与方块模型发生 Z-fighting。
      * Z=1.01 让文字略微浮出方块表面，确保可见性。
      * 坐标范围为 0~1+，相对于方块局部空间。
+     * </p>
+     * <p>
+     * 委托 {@link TextStylePreset#DEFAULT_POSITION}，保证位置默认值全局唯一。
+     * </p>
      */
-    public static final Vec3d DEFAULT_POSITION = new Vec3d(0.5, 0.6, 1.01);
+    public static final Vec3d DEFAULT_POSITION = TextStylePreset.DEFAULT_POSITION;
 
     /**
      * 紧凑型构造函数，保证所有字段非 null。
