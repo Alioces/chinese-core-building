@@ -46,17 +46,17 @@ public record TextLine(
 ) {
 
     /**
-     * 默认颜色：灰色（0xFF808080）。
+     * 默认颜色：黑色（0x000000）。
      * <p>
-     * 当颜色字段缺失或解析失败时使用此默认值。
-     * 灰色在深色和浅色方块表面上均可见。
+     * 新建文字行 / Builder 未显式指定颜色时的样式默认值。
+     * 委托 {@link TextStylePreset#DEFAULT_COLOR}，保证"新建默认色"全局唯一。
      * </p>
      * <p>
-     * 语义上属于「兜底」值，直接委托 {@link TextStylePreset#FALLBACK_COLOR}，
-     * 保证与其他模块的兜底颜色访问同一单一数据源。
+     * 与「兜底色」{@link TextStylePreset#FALLBACK_COLOR}（灰色）语义区分：
+     * 本常量是正常新建行的黑色印刷字；灰兜底色仅在 GUI 输入解析失败 / 数据缺失时使用。
      * </p>
      */
-    public static final int DEFAULT_COLOR = TextStylePreset.FALLBACK_COLOR;
+    public static final int DEFAULT_COLOR = TextStylePreset.DEFAULT_COLOR;
 
     /**
      * 默认缩放：1.0（不缩放）。

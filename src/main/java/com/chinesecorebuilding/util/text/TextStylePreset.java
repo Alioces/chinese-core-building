@@ -82,6 +82,16 @@ public final class TextStylePreset {
      */
     public static final Vec3d DEFAULT_POSITION = new Vec3d(0.5, 0.6, 1.01);
 
+    /**
+     * 多行文字垂直行距：0.16 ≈ 字高。
+     * <p>
+     * 文字以 8px 字高按 {@link #RENDER_SCALE_FACTOR} 渲染时占约 0.16 方块高度，
+     * 因此行距取 0.16 恰好让相邻两行紧贴而不重叠。
+     * 新行默认位置按 {@code 基准Y - index * LINE_SPACING} 逐行向下堆叠。
+     * </p>
+     */
+    public static final double LINE_SPACING = 0.16;
+
     /** 默认发光状态：关闭。 */
     public static final boolean DEFAULT_GLOWING = false;
 

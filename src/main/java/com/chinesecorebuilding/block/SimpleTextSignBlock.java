@@ -1,29 +1,19 @@
 package com.chinesecorebuilding.block;
 
-import com.chinesecorebuilding.ChineseCoreBuildingMod;
 import com.chinesecorebuilding.block.entity.ChineseCoreBuildingEntities;
 import com.chinesecorebuilding.block.entity.TextBlockEntity;
-import com.chinesecorebuilding.block.entity.TextLine;
 import com.chinesecorebuilding.block.properties.GuiInteractive;
 import com.chinesecorebuilding.block.properties.RenderLayerType;
 import com.chinesecorebuilding.block.properties.model.Directional;
 import com.chinesecorebuilding.block.properties.model.Layered;
 import com.chinesecorebuilding.block.properties.model.SignTextProvider;
-import com.chinesecorebuilding.util.text.TextStylePreset;
-import net.fabricmc.fabric.api.object.builder.v1.block.FabricBlockSettings;
-import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockEntityProvider;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.ShapeContext;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.BlockEntityType;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.Item;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
 import net.minecraft.state.StateManager;
-import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
 import net.minecraft.util.math.Vec3d;
@@ -154,8 +144,9 @@ public class SimpleTextSignBlock extends CustomBlock
     /**
      * 创建 TextBlockEntity 实例，根据方块朝向设置初始文字位置。
      * <p>
-     * 与父类不同，此方法会根据当前方块状态的 FACING 属性，
-     * 为初始 TextLine 设置正确的显示位置。
+     * 默认行统一通过 {@link #getDefaultLineFor(BlockState, int)} 行工厂创建，
+     * 默认位置由 {@link #getDefaultLinePosition(BlockState, int)} 按 FACING
+     * 自动落在距离放置者最远的板面上。
      * </p>
      *
      * @param pos   方块位置
@@ -165,17 +156,24 @@ public class SimpleTextSignBlock extends CustomBlock
     @Override
     public BlockEntity createBlockEntity(BlockPos pos, BlockState state) {
         TextBlockEntity entity = new TextBlockEntity(pos, state);
-        Direction facing = state.get(FACING);
-        Vec3d textPos = getTextPositionForFacing(facing);
-        TextLine initialLine = TextLine.builder()
-                .text(Text.literal(""))
-                .position(textPos)
-                .color(TextStylePreset.DEFAULT_COLOR)
-                .scale(TextStylePreset.DEFAULT_SCALE)
-                .glowing(TextStylePreset.DEFAULT_GLOWING)
-                .build();
-        entity.setLines(List.of(initialLine));
+        entity.setLines(List.of(getDefaultLineFor(state, 0)));
         return entity;
+    }
+
+    /**
+     * 计算默认行位置：根据方块朝向自动设置到距离玩家最远的那个面。
+     * <p>
+     * 位置属于方块专属几何布局（文字需随朝向换面），覆写几何层即可，
+     * 颜色、缩放、发光委托界面行工厂的全局预设。
+     * </p>
+     *
+     * @param state 方块状态（读取 FACING 属性）
+     * @param index 行索引（本方块为单行模式，固定为 0）
+     * @return 该行默认位置
+     */
+    @Override
+    public Vec3d getDefaultLinePosition(BlockState state, int index) {
+        return getTextPositionForFacing(state.get(FACING));
     }
 
     /**

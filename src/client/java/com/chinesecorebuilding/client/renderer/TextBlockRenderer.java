@@ -12,6 +12,8 @@ import net.minecraft.client.render.block.entity.BlockEntityRendererFactory;
 import net.minecraft.client.util.math.MatrixStack;
 
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
 /**
@@ -38,6 +40,18 @@ public class TextBlockRenderer<T extends TextBlockEntity> implements BlockEntity
      * 文字装饰器实例（通过构造函数初始化，避免 MinecraftClient.getInstance() 返回 null）。
      */
     private final com.chinesecorebuilding.client.renderer.pipeline.decorator.TextDecorator textDecorator;
+
+    /**
+     * 方块状态 → 装饰器链的缓存。
+     * <p>
+     * 装饰器链仅由方块状态唯一确定（装饰器注册为静态、与状态一一对应），
+     * 而 {@link UnifiedRenderPipelineRegistry#createBlockEntityChain} 每次都会
+     * 重建 ArrayList、遍历排序并包装多层 lambda。链构建结果与方块状态一一对应，
+     * 只需计算一次，后续同状态方块直接复用，避免每帧每方块重复构建链。
+     * </p>
+     */
+    private final Map<BlockState, Function<BlockEntityRendererContext<?>, Void>> chainCache =
+            new ConcurrentHashMap<>();
 
     /**
      * 构造函数。
@@ -77,29 +91,37 @@ public class TextBlockRenderer<T extends TextBlockEntity> implements BlockEntity
                        VertexConsumerProvider vertexConsumers,
                        int light, int overlay) {
 
-        List<TextLine> lines = entity.getLines();
-        if (lines.isEmpty()) return;
+        // 无文字行时直接返回，避免构造渲染上下文与查询装饰器链
+        if (entity.getLineCount() == 0) return;
 
         BlockState state = entity.getCachedState();
         Block block = state.getBlock();
-
-        Function<BlockEntityRendererContext<?>, Void> textRender = ctx -> {
-            if (ctx.entity() instanceof TextBlockEntity textEntity) {
-                List<TextLine> textLines = textEntity.getLines();
-                if (!textLines.isEmpty()) {
-                    renderTextLines(textLines, ctx);
-                }
-            }
-            return null;
-        };
 
         var context = new BlockEntityRendererContext<>(
                 entity, tickDelta, matrices, vertexConsumers, light, overlay
         );
 
-        Function<BlockEntityRendererContext<?>, Void> chain =
-                UnifiedRenderPipelineRegistry.createBlockEntityChain(block, state, textRender);
+        // 装饰器链按方块状态缓存：同状态的方块复用同一链，避免每帧重建
+        Function<BlockEntityRendererContext<?>, Void> chain = chainCache.computeIfAbsent(
+                state, s -> UnifiedRenderPipelineRegistry.createBlockEntityChain(block, s, this::renderTextFromContext)
+        );
         chain.apply(context);
+    }
+
+    /**
+     * 从渲染上下文读取文字内容并委托渲染（作为装饰器链的基础渲染函数）。
+     *
+     * @param context 渲染上下文
+     * @return 渲染结果（恒为 null，符合装饰器约定）
+     */
+    private Void renderTextFromContext(BlockEntityRendererContext<?> context) {
+        if (context.entity() instanceof TextBlockEntity textEntity) {
+            List<TextLine> textLines = textEntity.getLines();
+            if (!textLines.isEmpty()) {
+                renderTextLines(textLines, context);
+            }
+        }
+        return null;
     }
 
     /**

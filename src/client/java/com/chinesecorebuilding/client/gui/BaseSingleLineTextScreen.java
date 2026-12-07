@@ -109,14 +109,8 @@ public abstract class BaseSingleLineTextScreen extends AbstractTextScreen {
     /** 默认文字位置 Z 分量，引用 {@link TextLine#DEFAULT_POSITION}。 */
     protected static final double DEFAULT_POS_Z = TextLine.DEFAULT_POSITION.z;
 
-    /** 默认文字颜色，由 {@link TextStylePreset#DEFAULT_COLOR} 统一提供。 */
-    protected static final int DEFAULT_COLOR = TextStylePreset.DEFAULT_COLOR;
-
     /** 默认文字缩放，由 {@link TextStylePreset#DEFAULT_SCALE} 统一提供。 */
     protected static final float DEFAULT_SCALE = TextStylePreset.DEFAULT_SCALE;
-
-    /** 默认发光状态，由 {@link TextStylePreset#DEFAULT_GLOWING} 统一提供。 */
-    protected static final boolean DEFAULT_GLOWING = TextStylePreset.DEFAULT_GLOWING;
 
     /**
      * 构造函数。
@@ -159,13 +153,7 @@ public abstract class BaseSingleLineTextScreen extends AbstractTextScreen {
         List<TextLine> lines = SignBlockClientService.readLines(blockPos);
         if (lines.isEmpty()) {
             List<TextLine> result = new ArrayList<>();
-            result.add(TextLine.builder()
-                    .text(Text.literal(""))
-                    .position(DEFAULT_POS_X, DEFAULT_POS_Y, DEFAULT_POS_Z)
-                    .color(DEFAULT_COLOR)
-                    .scale(DEFAULT_SCALE)
-                    .glowing(DEFAULT_GLOWING)
-                    .build());
+            result.add(createProviderDefaultLine(blockPos, 0));
             return result;
         }
         List<TextLine> result = new ArrayList<>();

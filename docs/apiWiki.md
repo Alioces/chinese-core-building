@@ -9,7 +9,7 @@
 |------|------|
 | **文档名称** | 方块能力接口 API 文档 |
 | **编写时间** | 2026-10-29 |
-| **最近修订** | 2026-12-04 |
+| **最近修订** | 2026-12-08 |
 | **作者** | Alioces &lt;1832321966@qq.com&gt; |
 | **审核人** | Alioces |
 | **文档状态** | 已审核，接口层次与当前代码一致 |
@@ -22,6 +22,7 @@
 | v1.1 | 2026-12-02 | Alioces | 补全接口层次图（烘焙链/连接/轴向接口）；新增 §4 模型烘焙链能力接口汇总 |
 | v1.2 | 2026-12-03 | Alioces | 同步长椅系列纹理变量约定（bench01 left/right 端头共享独立端头贴图、long 复用主系列贴图）；补充 `StatefulTextureProvider` 覆盖映射与物品模型统一数据生成状态 |
 | v1.3 | 2026-12-04 | Alioces | §3.3 Offset 同步零分配优化：`getOffset` 返回类型修正为 `float[]`、明确禁逐查询分配数组、推荐预构建朝向查找表（`StreetBlock.buildFacingOffsetTable`）与共享 `ZERO_OFFSET` 常量范式 |
+| v1.4 | 2026-12-08 | Alioces | §3.5 文字渲染热路径缓存同步：`TextBlockRenderer` 装饰器链按 BlockState 缓存（`chainCache` computeIfAbsent）、`TextDecorator` 套字体/发光排版 LRU 缓存、旋转四元数静态常量 `FACE_OUTSIDE_ROTATION`，更新文字绘制细节表与关键一致性保证说明 |
 
 ---
 
@@ -421,7 +422,18 @@ flowchart TD
 | `shadow` 参数 | `false` | 关闭文字投影。路标文字是贴在板面上的"印刷字"，投影会在浅色板面上形成深色描边，既降低可读性又不符合真实路牌观感 |
 | `TextLayerType` | `NORMAL` | 常规文字层，参与深度测试 |
 | 发光分支 | `drawWithOutline` | 该方法无 shadow 参数，绘制的是四周描边色 + 中心填充色，用于保证任意背景下的可辨认性；同时强制亮度 `0xFFFF` 实现自发光 |
-| 朝向修正 | `rotateY(PI)` | 修正 TextRenderer 默认朝向（-Z 面向方块内部），使文字面向外部玩家 |
+| 朝向修正 | `rotateY(PI)` | 修正 TextRenderer 默认朝向（-Z 面向方块内部），使文字面向外部玩家。复用静态常量 `FACE_OUTSIDE_ROTATION`，消除每行每帧 `new Quaternionf()` |
+
+**渲染热路径缓存（2026-12-08，像素级输出不变）**：
+
+| 缓存 | 键 → 值 | 说明 |
+|------|---------|------|
+| `TextBlockRenderer.chainCache` | `BlockState → 装饰器链` | `ConcurrentHashMap.computeIfAbsent` 按方块状态缓存 `createBlockEntityChain()` 组装结果，免每帧每方块重建 ArrayList/排序/lambda；渲染入口改用 `getLineCount()` 判空，链尾基础函数固定为 `renderTextFromContext` 方法引用，消除重复 `getLines()` |
+| `TextDecorator.defaultFontResultCache` | `Text → 套字体 Text` | 同步 LRU（上限 128），缓存 `applyDefaultFont` 结果，免每帧每行 `Text.copy()` + `setStyle()` 分配 |
+| `TextDecorator.glowLayoutCache` | `Text → OrderedText` | 同步 LRU（上限 128），缓存发光行 `wrapLines(Integer.MAX_VALUE)` 排版结果，免每帧每行完整排版 |
+
+> **注意**：这些缓存只消除每帧重复的分配与计算，顶点生成、矩阵变换、字体参数均未改动，
+> 渲染输出像素级等价于改造前；缓存键均为不可变对象（BlockState / Text 内容），内容变更自然生成新键。
 
 > **注意**：关闭阴影后，若文字颜色与板面颜色对比度不足（例如白字白板）会难以辨认。当前默认色为黑色 `0x000000`，对比充足。
 
@@ -730,6 +742,7 @@ flowchart TD
 | **渲染层绑定** | BlockRenderLayerMap | 初始化一次 | Layered.getRenderLayerType() → RenderLayer 映射 |
 
 > **关键一致性保证**：TextBlockRenderer 通过 `UnifiedRenderPipelineRegistry.createBlockEntityChain()` 获取完整装饰器链（Offset→Rotation→Text），与 BakedModel 管线使用相同的变换逻辑，保证方块模型和文字层严格对齐。
+> 链组装结果按 BlockState 缓存于 `chainCache`（`ConcurrentHashMap.computeIfAbsent`），同状态方块跨帧复用，渲染输出与每次重建等价。
 
 > **⚠️ 子模型功能已废弃（2026-11-08）**：SubModelBakedModel、SubModelDecorator 及其基类
 > SubModelRendererBase 已标记 `@Deprecated`。在 Sodium + Indium 环境下存在面剔除异常

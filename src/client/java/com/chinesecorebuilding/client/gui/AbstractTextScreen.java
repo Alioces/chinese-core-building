@@ -1,8 +1,12 @@
 package com.chinesecorebuilding.client.gui;
 
 import com.chinesecorebuilding.block.entity.TextLine;
+import com.chinesecorebuilding.block.properties.model.SignTextProvider;
 import com.chinesecorebuilding.client.SignBlockClientService;
 import com.chinesecorebuilding.util.text.TextStylePreset;
+import net.minecraft.block.Block;
+import net.minecraft.block.BlockState;
+import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
@@ -247,6 +251,44 @@ public abstract class AbstractTextScreen extends Screen {
             return true;
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    /**
+     * 通过行工厂获取目标方块指定索引的默认行。
+     * <p>
+     * 所有文字 GUI（单行 / 多行）的新增行、补空行统一经由本方法创建，
+     * 与方块播种逻辑共用 {@link SignTextProvider#getDefaultLineFor(BlockState, int)}，
+     * 保证默认位置 / 默认样式三端同源。
+     * </p>
+     *
+     * @param lineIndex 行索引
+     * @return 该索引的默认 TextLine
+     */
+    protected TextLine createDefaultLine(int lineIndex) {
+        return createProviderDefaultLine(blockPos, lineIndex);
+    }
+
+    /**
+     * 静态版本的行工厂调用，供构造阶段（如 {@code BaseSingleLineTextScreen}
+     * 在 {@code super()} 中静态加载数据）使用。
+     * <p>
+     * 优先从目标方块状态读取其 {@link SignTextProvider} 实现；
+     * 若方块未实现接口或世界不可用，则优雅降级返回纯默认 Builder 行（兜底安全值）。
+     * </p>
+     *
+     * @param pos       目标方块位置
+     * @param lineIndex 行索引
+     * @return 该索引的默认 TextLine
+     */
+    protected static TextLine createProviderDefaultLine(BlockPos pos, int lineIndex) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.world != null) {
+            BlockState state = mc.world.getBlockState(pos);
+            if (state.getBlock() instanceof SignTextProvider provider) {
+                return provider.getDefaultLineFor(state, lineIndex);
+            }
+        }
+        return TextLine.builder().build();
     }
 
     /**

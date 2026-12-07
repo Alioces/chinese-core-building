@@ -286,7 +286,7 @@ public class TextBlockScreen extends AbstractTextScreen {
         addDrawableChild(glowBtn);
 
         addDrawableChild(ButtonWidget.builder(Text.literal("+ 添加"), b -> {
-            editingLines.add(TextLine.builder().text(Text.literal("新行")).build());
+            editingLines.add(createDefaultLine(editingLines.size()));
             selectedIndex = editingLines.size() - 1;
             ensureSelectedVisible();
             refreshEditFields(selectedIndex);
@@ -329,13 +329,13 @@ public class TextBlockScreen extends AbstractTextScreen {
      * 会看到空列表与空白输入框，必须手动点击"+ 添加"才能开始编辑，体验割裂。
      * </p>
      * <p>
-     * 与 {@code BaseSingleLineTextScreen.loadLines} 的保底行为保持一致：
-     * 位置取 {@link TextLine#DEFAULT_POSITION}，颜色、缩放、发光取 Builder 默认值。
+     * 补空行统一走行工厂 {@link #createDefaultLine(int)}，与方块播种 / "+ 添加"
+     * 三端同源；玩家对已有行的修改始终保留最高优先级，不会被覆盖。
      * </p>
      */
     private void ensureDefaultLine() {
         if (editingLines.isEmpty()) {
-            editingLines.add(TextLine.builder().text(Text.literal("")).build());
+            editingLines.add(createDefaultLine(0));
         }
     }
 

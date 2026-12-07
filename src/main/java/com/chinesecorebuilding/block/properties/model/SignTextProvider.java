@@ -2,9 +2,14 @@ package com.chinesecorebuilding.block.properties.model;
 
 import com.chinesecorebuilding.block.entity.TextBlockEntity;
 import com.chinesecorebuilding.block.entity.TextLine;
+import com.chinesecorebuilding.util.text.TextDefaultLineCache;
+import com.chinesecorebuilding.util.text.TextStylePreset;
 import net.minecraft.block.BlockEntityProvider;
+import net.minecraft.block.BlockState;
 import net.minecraft.block.entity.BlockEntityType;
+import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
 import net.minecraft.world.World;
 
 import java.util.List;
@@ -101,5 +106,71 @@ public interface SignTextProvider extends ModelBakeDecorator {
     default int getTextLineCount(World world, BlockPos pos) {
         TextBlockEntity e = getSignEntity(world, pos);
         return e != null ? e.getLineCount() : 0;
+    }
+
+    // ==================== 默认行工厂 ====================
+
+    /**
+     * 获取指定索引处的默认文字行（带单次计算缓存）。
+     * <p>
+     * 这是<b>方块播种、GUI 补空行、GUI 新增行三端统一的默认行入口</b>：
+     * 三处都调用本方法，从结构上消除"GUI 新增行位置重叠 / 与播种位置不一致"的问题。
+     * </p>
+     * <p>
+     * <b>只允许计算一次</b>：同一 {@code (state, index)} 的默认行通过
+     * {@link TextDefaultLineCache} 缓存，首次调用执行 {@link #createDefaultLine(BlockState, int)}
+     * 后，后续调用直接复用缓存结果，绝不重复计算。
+     * </p>
+     *
+     * @param state 方块状态（默认位置可能依赖朝向等属性）
+     * @param index 行索引（多行时以此决定逐行堆叠位置）
+     * @return 默认文字行（同一 state+index 仅首次真实计算）
+     */
+    default TextLine getDefaultLineFor(BlockState state, int index) {
+        return TextDefaultLineCache.getOrCompute(this, state, index);
+    }
+
+    /**
+     * 构建指定索引的默认文字行（真正的一次性计算逻辑）。
+     * <p>
+     * 样式参数（颜色、缩放、发光、文本）统一委托全局 {@link TextStylePreset}，
+     * 位置委托 {@link #getDefaultLinePosition(BlockState, int)}。
+     * 实现类一般<b>无需覆写本方法</b>；需要自定义默认值时只覆写位置方法即可，
+     * 保持"几何层与样式层分离"。
+     * </p>
+     *
+     * @param state 方块状态
+     * @param index 行索引
+     * @return 新的默认 TextLine
+     */
+    default TextLine createDefaultLine(BlockState state, int index) {
+        return TextLine.builder()
+                .text(Text.literal(""))
+                .position(getDefaultLinePosition(state, index))
+                .color(TextStylePreset.DEFAULT_COLOR)
+                .scale(TextStylePreset.DEFAULT_SCALE)
+                .glowing(TextStylePreset.DEFAULT_GLOWING)
+                .build();
+    }
+
+    /**
+     * 计算指定索引的默认行位置。
+     * <p>
+     * 默认实现：以全局 {@link TextStylePreset#DEFAULT_POSITION} 为基准，
+     * 多行时按 {@link TextStylePreset#LINE_SPACING} 逐行向下堆叠
+     * （{@code baseY - index * LINE_SPACING}）。
+     * </p>
+     * <p>
+     * <b>位置属于方块专属几何布局</b>（不同型号板面不同），因此本方法是
+     * 各文字方块唯一需要覆写的默认值入口；样式仍全部委托全局预设。
+     * </p>
+     *
+     * @param state 方块状态（朝向等可能影响板面朝向）
+     * @param index 行索引
+     * @return 该行默认位置
+     */
+    default Vec3d getDefaultLinePosition(BlockState state, int index) {
+        Vec3d base = TextStylePreset.DEFAULT_POSITION;
+        return new Vec3d(base.x, base.y - index * TextStylePreset.LINE_SPACING, base.z);
     }
 }

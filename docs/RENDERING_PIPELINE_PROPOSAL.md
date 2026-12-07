@@ -1,6 +1,6 @@
 # 渲染管线技术方案与实施报告
 
-> 状态：反映当前代码实际实现 · 最近更新包含 2026-12-03 长椅端头贴图/物品模型修复记录与 2026-12-04 街道块零分配优化记录
+> 状态：反映当前代码实际实现 · 最近更新包含 2026-12-03 长椅端头贴图/物品模型修复记录、2026-12-04 街道块零分配优化记录与 2026-12-08 文字渲染热路径缓存优化记录
 
 ---
 
@@ -9,10 +9,10 @@
 |------|------|
 | **文档名称** | 声明式渲染管线：方案设计与实施报告 |
 | **编写时间** | 2026-10-29 |
-| **最近修订** | 2026-12-04 |
+| **最近修订** | 2026-12-08 |
 | **作者** | Alioces &lt;1832321966@qq.com&gt; |
 | **审核人** | Alioces |
-| **文档状态** | 已审核；§3 完成/待完成状态已与 2026-12-03 修复同步；§7.6 关键设计决策已补充 2026-12-04 街道块零分配/形状缓存 |
+| **文档状态** | 已审核；§3 完成/待完成状态已与 2026-12-03 修复同步；§7.6 关键设计决策已补充 2026-12-04 街道块零分配/形状缓存与 2026-12-08 文字渲染热路径缓存 |
 
 **修订记录**
 
@@ -23,6 +23,7 @@
 | v1.2 | 2026-12-02 | Alioces | 更新长椅系列连接/贴图修复后的完成状态；补充 multipart 模型解析与纹理变量修复说明 |
 | v1.3 | 2026-12-03 | Alioces | bench01 right 端头改用独立端头贴图（左右端头几何镜像共用端面贴图）；26 个长椅木材变种物品模型纳入数据生成统一缩放管线（含 dark_oak/pale_oak 双下划线命名的父模型回退） |
 | v1.4 | 2026-12-04 | Alioces | 街道块形状/偏移零分配优化：`Offset.getOffset` 零分配约定（共享 `ZERO_OFFSET` + 朝向查找表，`OffsetDecorator` 同步复用）；`StreetBlock` FACING 形状缓存、`EmergencyTelephoneBoothBlock` outline/collision 缓存，消除 `root.tick` 掉刻；阶段三新增 5.9 完成条目 |
+| v1.5 | 2026-12-08 | Alioces | 文字渲染热路径缓存优化（像素级不变）：`TextBlockRenderer` 装饰器链按 BlockState 缓存 + 消除重复 `getLines()`；`TextDecorator` 套字体 / 发光排版结果 LRU 缓存；旋转四元数静态常量；阶段三新增 5.10 完成条目，§7.6 补充对应设计决策 |
 
 ---
 
@@ -372,6 +373,7 @@ public class TestLightBulbBlock extends CustomBlock
 | 5.7 | 模型实例缓存（Caffeine 或 HashBiMap）→ 避免重复加载同一 Identifier 的 UnbakedModel |
 | 5.8 | Quad 缓存 → 静态路径方块缓存 `List<BakedQuad>`，跳过重复 bake 调用 |
 | 5.9 ✅ | 街道块形状/偏移缓存（2026-12-04 完成）→ `Offset.getOffset` 零分配（共享 `ZERO_OFFSET` + 朝向查找表）；`StreetBlock` 按 (ShapePreset, FACING) 缓存旋转后形状；`EmergencyTelephoneBoothBlock` 按 BlockState 缓存 outline/collision 形状 |
+| 5.10 ✅ | 文字渲染热路径缓存（2026-12-08 完成）→ `TextBlockRenderer` 按 BlockState 缓存装饰器链（`ConcurrentHashMap.computeIfAbsent`，消除每帧链重建 + 重复 `getLines()`）；`TextDecorator` 套字体 / 发光排版结果 LRU 缓存（各 128 条，消除每帧每行 `Text.copy()` 与 `wrapLines`）；旋转四元数静态常量 `FACE_OUTSIDE_ROTATION` |
 
 ### 阶段四：MultiBlock
 
@@ -527,6 +529,9 @@ public class OffsetBakedModel extends DecoratorBakedModel<OffsetDecorator> {
 | **共享装饰器实例** | Offset/Rotation 装饰器在两条管线间共享，保证变换逻辑完全一致 |
 | **偏移零分配（2026-12-04）** | `Offset.getOffset` 返回共享常量/预构建查找表，禁止逐查询分配新的 float 数组。默认实现返回 `Offset.ZERO_OFFSET`，`OffsetDecorator` 对非 Offset 方块同样复用该常量，消除渲染热路径的小对象分配与 GC 压力 |
 | **朝向形状缓存（2026-12-04）** | `StreetBlock` 按 (ShapePreset, FACING) 缓存旋转后的最终 `VoxelShape`，`EmergencyTelephoneBoothBlock` 按 BlockState 缓存 outline/collision 形状，避免每查询重建体素形状（消除 `root.tick` 数百毫秒掉刻） |
+| **装饰器链按 BlockState 缓存（2026-12-08）** | `TextBlockRenderer` 用 `Map<BlockState, Function> chainCache`（`ConcurrentHashMap.computeIfAbsent`）缓存装饰器链。链内容仅由方块状态确定（装饰器注册为静态实例），每帧每方块重建 ArrayList/遍历排序/lambda 包装是无意义开销；同状态方块只组装一次，且渲染入口改用 `getLineCount()` 判空、消除链内重复 `getLines()`。链内基础渲染函数改为 `renderTextFromContext` 方法引用，行为与逐帧重建完全一致 |
+| **套字体 / 发光排版结果 LRU 缓存（2026-12-08）** | `TextDecorator` 用同步 LRU 缓存（`LinkedHashMap` 访问序 + `removeEldestEntry`，上限 128 条）缓存两种跨帧稳定中间产物：`applyDefaultFont` 结果（免每帧每行 `Text.copy()` 分配）与发光行 `wrapLines(Integer.MAX_VALUE)` 排版结果（`OrderedText`，免每帧每行完整排版）。字体渲染器引用在生命周期内不变（字段化缓存），缓存输出与逐帧计算像素级一致 |
+| **旋转四元数静态常量（2026-12-08）** | 文字 180° 朝向修正统一复用 `FACE_OUTSIDE_ROTATION`（`Quaternionf.rotateY(PI)` 静态实例）。`MatrixStack.multiply` 只读入参，跨行复用安全，消除每行每帧 `new Quaternionf()` |
 | **BlockEntityDecorator.getPriorityValue() 声明为抽象** | 避免与 BakedModelDecorator 的默认方法继承冲突，由实现类显式委托 |
 | **DecoratorBakedModel 泛型约束** | `D extends BakedModelDecorator<Void>`，确保类型安全 |
 | **渲染器注册机制（2026-10 修复）** | 原 `Renderers.Registry` 枚举 + 类字面量模式因 JLS §12.4.1（类字面量不触发初始化）导致工厂从未注册，已改为 `Renderers.initRenderers()` 直接调用 `BlockEntityRendererRegistry.register()` |

@@ -13,8 +13,8 @@ import net.minecraft.block.BlockEntityProvider;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.entity.BlockEntity;
 import net.minecraft.block.entity.BlockEntityType;
-import net.minecraft.text.Text;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Vec3d;
 
 import java.util.List;
 
@@ -101,10 +101,10 @@ public class SingleLineRoadSignBlock extends RoadSignsBlock
     /**
      * 创建 TextBlockEntity 实例，并播种一行默认文字。
      * <p>
-     * 复用 {@link ChineseCoreBuildingEntities#TEXT_BLOCK_ENTITY_TYPE}，不创建新实体类型。
      * 播种初始行是必要的：GUI 打开时 {@code BaseSingleLineTextScreen.loadLines}
-     * 优先读取 BlockEntity 中已有的第 0 行，只有列表为空时才回退到 GUI 内置常量。
-     * 因此在此写入默认位置 (0.5, 0.6, 0.9)，可让 GUI 与渲染器都直接使用本类定义的默认值。
+     * 优先读取 BlockEntity 中已有的第 0 行，只有列表为空时才回退到默认行。
+     * 默认行统一通过 {@link #getDefaultLineFor(BlockState, int)} 行工厂创建，
+     * 默认位置由 {@link #getDefaultLinePosition(BlockState, int)} 提供 (0.5, 0.6, 0.9)。
      * </p>
      *
      * @param pos   方块位置
@@ -114,27 +114,24 @@ public class SingleLineRoadSignBlock extends RoadSignsBlock
     @Override
     public BlockEntity createBlockEntity(BlockPos pos, BlockState state) {
         TextBlockEntity entity = new TextBlockEntity(pos, state);
-        entity.setLines(List.of(createDefaultLine()));
+        entity.setLines(List.of(getDefaultLineFor(state, 0)));
         return entity;
     }
 
     /**
-     * 构建默认文字行。
+     * 计算默认行位置：本方块为单行模式，固定返回方块专属基准 (0.5, 0.6, 0.9)。
      * <p>
-     * 内容为空字符串，位置使用 {@link #DEFAULT_TEXT_X} / {@link #DEFAULT_TEXT_Y} /
-     * {@link #DEFAULT_TEXT_Z}，颜色、缩放、发光委托 {@link TextStylePreset} 的默认值。
+     * 位置由实际测试得出，配合路标板面模型可让文字正对观察者。
+     * 位置属于方块专属几何布局，不纳入全局样式预设；颜色、缩放、发光委托预设。
      * </p>
      *
-     * @return 默认 TextLine 实例
+     * @param state 方块状态（本类默认位置不依赖状态属性）
+     * @param index 行索引（单行模式固定为 0）
+     * @return 该行默认位置
      */
-    private static TextLine createDefaultLine() {
-        return TextLine.builder()
-                .text(Text.literal(""))
-                .position(DEFAULT_TEXT_X, DEFAULT_TEXT_Y, DEFAULT_TEXT_Z)
-                .color(TextStylePreset.DEFAULT_COLOR)
-                .scale(TextStylePreset.DEFAULT_SCALE)
-                .glowing(TextStylePreset.DEFAULT_GLOWING)
-                .build();
+    @Override
+    public Vec3d getDefaultLinePosition(BlockState state, int index) {
+        return new Vec3d(DEFAULT_TEXT_X, DEFAULT_TEXT_Y, DEFAULT_TEXT_Z);
     }
 
     /**

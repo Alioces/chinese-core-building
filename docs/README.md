@@ -9,7 +9,7 @@
 |------|------|
 | **文档名称** | 项目索引与快速入门 |
 | **编写时间** | 2026-10-29 |
-| **最近修订** | 2026-12-04 |
+| **最近修订** | 2026-12-08 |
 | **作者** | Alioces &lt;1832321966@qq.com&gt; |
 | **审核人** | Alioces |
 | **文档状态** | 已审核，与当前代码同步 |
@@ -22,6 +22,7 @@
 | v1.1 | 2026-12-02 | Alioces | 补全连接能力接口、烘焙链能力接口清单；编译命令同步为 JDK 21 |
 | v1.2 | 2026-12-03 | Alioces | 长椅系列：bench01 端头贴图约定（左右镜像共用端头贴图）；26 个木材变种物品模型统一走数据生成；编译说明同步为 JDK 21+ |
 | v1.3 | 2026-12-04 | Alioces | 街道设施性能优化：`Offset.getOffset` 改为零分配常量/查找表（默认 `ZERO_OFFSET`），街区方块 `getOffset` 预构建按朝向查找表；`StreetBlock` 新增朝向形状缓存、`EmergencyTelephoneBoothBlock` 新增 outline/collision 形状缓存，消除掉刻；文档索引同步 |
+| v1.4 | 2026-12-08 | Alioces | 文字渲染热路径优化（像素级不变）：`TextBlockRenderer` 装饰器链按 BlockState 缓存（`chainCache` computeIfAbsent，消除每帧链重建与重复 getLines）；`TextDecorator` 套字体 / 发光排版结果 LRU 缓存（各 128 条，消除每帧每行 `Text.copy()` 与 `wrapLines`）；旋转四元数静态常量 `FACE_OUTSIDE_ROTATION`；文档索引同步 |
 
 ---
 

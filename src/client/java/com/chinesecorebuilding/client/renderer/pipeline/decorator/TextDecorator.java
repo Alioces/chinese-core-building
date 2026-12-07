@@ -15,7 +15,10 @@ import net.minecraft.text.OrderedText;
 import net.minecraft.text.Text;
 import net.minecraft.util.math.Vec3d;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 
 /**
@@ -53,6 +56,78 @@ public class TextDecorator implements BakedModelDecorator<Void>, BlockEntityDeco
      * </p>
      */
     private java.util.function.Supplier<TextRenderer> rendererFactory;
+
+    /**
+     * 派生文本缓存初始容量。
+     * <p>
+     * 仅在首次插入时用于 {@link LinkedHashMap} 的桶分配，不设精确保值即可。
+     * </p>
+     */
+    private static final int CACHE_INITIAL_CAPACITY = 16;
+
+    /** 派生文本缓存负载因子（JDK 默认值，0.75 在时间与空间上平衡）。 */
+    private static final float CACHE_LOAD_FACTOR = 0.75f;
+
+    /**
+     * 派生文本缓存最大条目数。
+     * <p>
+     * 文本内容 -> 渲染中间产物（套字体后的 Text、发光排版结果）的缓存上限。
+     * 设为 128 个条目：路标文字为"高复用低频改"数据，同屏重复方块共享同一文本，
+     * 此容量足以覆盖常见场景，同时防止无限增长。
+     * </p>
+     */
+    private static final int MAX_DERIVED_TEXT_CACHE_SIZE = 128;
+
+    /**
+     * 套用默认字体结果缓存：原始文本 -> 已套用 {@link TextStylePreset#DEFAULT_FONT} 的文本。
+     * <p>
+     * 原实现每帧每行调用 {@code text.copy()} + {@code setStyle} 生成新 Text 实例，
+     * 是单帧分配的主要来源。套用结果仅依赖文本内容与样式（两者均不可变），
+     * 跨帧结果稳定，故按内容缓存、内容相同的文本跨方块共享。
+     * </p>
+     */
+    private final Map<Text, Text> defaultFontResultCache = newLruCache();
+
+    /**
+     * 发光文字排版结果缓存：套字体后的文本 -> 完整排版结果（单段 OrderedText）。
+     * <p>
+     * 原实现每帧每行执行 {@code renderer.wrapLines(text, Integer.MAX_VALUE)} 完整排版，
+     * 是发光行单帧开销最大的操作。排版结果仅依赖文本内容，跨帧稳定缓存复用。
+     * </p>
+     */
+    private final Map<Text, OrderedText> glowLayoutCache = newLruCache();
+
+    /**
+     * 文字面向外部玩家的旋转四元数（绕 Y 轴 180°）。
+     * <p>
+     * TextRenderer 默认朝向 -Z（面向方块内部），绕 Y 轴旋转 180° 后朝向 +Z 面向外部玩家。
+     * 原实现每行每帧 new Quaternionf().rotateY(PI) 重建同一数学对象；
+     * 共享常量实例，MatrixStack.multiply 只读取入参而不修改，跨行并发复用安全。
+     * </p>
+     */
+    private static final org.joml.Quaternionf FACE_OUTSIDE_ROTATION =
+            new org.joml.Quaternionf().rotateY((float) Math.PI);
+
+    /**
+     * 创建线程安全的 LRU 派生文本缓存。
+     * <p>
+     * {@link LinkedHashMap} 采用访问序 + {@code removeEldestEntry} 实现最近最少使用淘汰；
+     * 外层 {@code Collections.synchronizedMap} 保证并发安全（渲染线程与 Worker 线程均可访问）。
+     * </p>
+     *
+     * @param <K> 键类型（Text）
+     * @param <V> 值类型（渲染中间产物）
+     * @return 有容量上限的 LRU 缓存
+     */
+    private static <K, V> Map<K, V> newLruCache() {
+        return Collections.synchronizedMap(new LinkedHashMap<K, V>(
+                CACHE_INITIAL_CAPACITY, CACHE_LOAD_FACTOR, true) {
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<K, V> eldest) {
+                return size() > MAX_DERIVED_TEXT_CACHE_SIZE;
+            }
+        });
+    }
 
     /**
      * 构造函数。
@@ -180,7 +255,8 @@ public class TextDecorator implements BakedModelDecorator<Void>, BlockEntityDeco
 
         // 渲染前套用默认字体：字体统一由 TextStylePreset 管理，改一处全局生效。
         // 当前文字体系不生成携带自定义字体的富文本，无条件覆盖不会破坏已有内容。
-        Text text = TextStylePreset.applyDefaultFont(line.text());
+        // 套用结果仅依赖文本内容与样式，跨帧稳定，按内容缓存避免每帧复制分配。
+        Text text = defaultFontResultCache.computeIfAbsent(line.text(), TextStylePreset::applyDefaultFont);
 
         Vec3d pos = line.position() != null ? line.position() : TextStylePreset.DEFAULT_POSITION;
 
@@ -190,8 +266,9 @@ public class TextDecorator implements BakedModelDecorator<Void>, BlockEntityDeco
         // 渲染缩放因子由 TextStylePreset.RENDER_SCALE_FACTOR 统一提供（0.02 ≈ 1px/16单位）
         float scale = TextStylePreset.RENDER_SCALE_FACTOR * line.scale();
 
-        // 绕 Y 轴旋转 180°，使文字面向外部玩家（TextRenderer 默认朝向 -Z，旋转后朝向 +Z）
-        context.matrices().multiply(new org.joml.Quaternionf().rotateY((float) Math.PI));
+        // 绕 Y 轴旋转 180°，使文字面向外部玩家（TextRenderer 默认朝向 -Z，旋转后朝向 +Z）。
+        // 静态常量复用：MatrixStack.multiply 只读入参不修改，跨行共享同一实例安全。
+        context.matrices().multiply(FACE_OUTSIDE_ROTATION);
 
         context.matrices().scale(scale, -scale, scale);
 
@@ -204,8 +281,11 @@ public class TextDecorator implements BakedModelDecorator<Void>, BlockEntityDeco
         int effectiveLight = glowing ? TextStylePreset.GLOW_LIGHT_LEVEL : context.light();
 
         if (glowing) {
-            OrderedText ordered = renderer.wrapLines(text, Integer.MAX_VALUE)
-                    .stream().findFirst().orElse(OrderedText.EMPTY);
+            // 排版结果仅依赖文本内容，缓存复用避免每帧执行完整 wrapLines 排版
+            OrderedText ordered = glowLayoutCache.computeIfAbsent(
+                    text, t -> renderer.wrapLines(t, Integer.MAX_VALUE)
+                            .stream().findFirst().orElse(OrderedText.EMPTY)
+            );
             renderer.drawWithOutline(
                     ordered, 0, 0, color,
                     TextStylePreset.OPAQUE_MASK | (color & 0xFFFFFF),

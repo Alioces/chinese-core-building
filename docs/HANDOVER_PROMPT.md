@@ -9,7 +9,7 @@
 |------|------|
 | **文档名称** | 项目交接提示词（架构与约定速查） |
 | **编写时间** | 2026-10-31 |
-| **最近修订** | 2026-12-04 |
+| **最近修订** | 2026-12-08 |
 | **作者** | Alioces &lt;1832321966@qq.com&gt; |
 | **审核人** | Alioces |
 | **文档状态** | 已审核，与现有方块/客户端代码同步 |
@@ -22,6 +22,7 @@
 | v1.1 | 2026-12-02 | Alioces | 修正 JDK 说明（17→21 统一）；更新长椅系列连接/贴图修复状态；补充 blockstate left/right 映射约定；补充 §7.10 模型标识解析陷阱 |
 | v1.2 | 2026-12-03 | Alioces | 长椅系列：bench01 right 端头改用独立端头贴图（左右端头几何镜像共用贴图）；26 个木材变种物品模型删除手写 JSON 改由数据生成统一输出（ItemDisplayScaleProvider 自动缩放，父模型回退兼容 dark_oak/pale_oak 双下划线命名） |
 | v1.3 | 2026-12-04 | Alioces | 街道设施性能优化：接口图 Offset 返回类型修正为 `float[]`；`Offset.getOffset` 零分配（默认 `ZERO_OFFSET` + 朝向查找表）；`StreetBlock` FACING_SHAPE_CACHE 形状缓存与 `buildFacingOffsetTable`；`EmergencyTelephoneBoothBlock` outline/collision 缓存消除掉刻 |
+| v1.4 | 2026-12-08 | Alioces | 文字渲染热路径性能优化（像素级不变）：`TextBlockRenderer` 按 BlockState 缓存装饰器链（`chainCache` computeIfAbsent，免每帧链重建）并改用 `getLineCount()` 判空；`TextDecorator` 新增套字体 / 发光排版 LRU 缓存（各 128 条）与静态旋转四元数 `FACE_OUTSIDE_ROTATION` |
 
 ---
 
@@ -321,6 +322,14 @@ flowchart LR
 
 TextDecorator 由 TextBlockRenderer 自行创建（持有 TextRenderer），内部固定绕 Y 轴旋转 180° 使文字面向外部玩家。
 BlockEntityRenderer 管线通过 `createBlockEntityChain()` 获取完整装饰器链。
+
+> **文字渲染热路径缓存（2026-12-08）**：
+> - `TextBlockRenderer` 用 `Map<BlockState, Function> chainCache`（`ConcurrentHashMap.computeIfAbsent`）按方块状态缓存组装好的装饰器链，
+>   不再每帧每方块重建 ArrayList/排序/lambda；渲染入口用 `getLineCount()` 判空，链尾基础函数固定为 `renderTextFromContext` 方法引用（消除重复 `getLines()`）。
+> - `TextDecorator` 用同步 LRU 缓存（上限 128）缓存跨帧稳定的中间产物：`applyDefaultFont` 套字体结果（免每帧每行 `Text.copy()`）与发光行 `wrapLines(Integer.MAX_VALUE)` 排版结果（免完整排版）。
+>   旋转四元数统一复用静态常量 `FACE_OUTSIDE_ROTATION`。
+> - 这些缓存只消除每帧重复的分配与计算，不改变任何顶点生成参数，**像素级输出与改造前一致**；
+>   修改文字渲染管线时注意保持该缓存语义（键 = 方块状态 / 文本内容，均为不可变）。
 
 > **注意两条管线的包装方向相反**：BakedModel 管线用降序包装（`pushTransform` 后进先出），BER 管线用升序包装（`MatrixStack` 右乘）。
 > 两者排序规则相同（优先级升序），但包装方向相反才能得到一致的最终矩阵 `T(offset) * R(angle)`。
