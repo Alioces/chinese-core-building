@@ -1,4 +1,4 @@
-classTweaker v2 named
+classTweaker v1 named
 
 # 为什么需要本文件：
 # TextureOverrideModelLoader 需要读取 JsonUnbakedModel.textureMap 以写入贴图覆盖。
@@ -6,7 +6,8 @@ classTweaker v2 named
 # 旧实现使用反射 getDeclaredField("textureMap") —— 字段名是 Yarn 映射名，
 # 打包后 Minecraft 被重映射为 intermediary 命名（field_XXXX），反射必然失败。
 # Class Tweaker 由 loom 在编译期与发行期同时映射，保证开发/发行环境字段名一致。
-# 注：本项目使用 Loom 1.17+，Access Widener 已更名为 Class Tweaker 格式。
+# 注：本项目使用 Loom 1.17+，Access Widener 已更名为 Class Tweaker 格式，
+# 格式版本固定为 v1（v1 及以上均可，当前仅需 v1）。
 
 # 放开 JsonUnbakedModel.textureMap 字段的访问权限
 # 只读 Map 引用并修改其内容（put），不重新赋值，故无需 mutable
