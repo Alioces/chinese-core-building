@@ -24,24 +24,32 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * 物品栏显示自动缩放数据生成器（datagen 第三阶段）。
+ * 物品模型统一展示数据生成器（datagen 第三阶段）。
  * <p>
  * 自动扫描方块注册表中本模组命名空间下的 {@link CustomBlock}，
- * 读取其方块模型，计算所有元素的轴对齐包围盒（AABB）最大跨度，
- * 再以官方 {@code block/block.json} 的 GUI 显示为基准，
- * 推导适配的 {@code display.gui.scale} 写入物品模型。
+ * 读取其方块模型，计算所有元素的轴对齐包围盒（AABB）最大跨度与几何中心，
+ * 再以官方 {@code block/block.json} 的 display 为基准模板，
+ * 生成 {@code gui}/{@code ground}/{@code fixed}/{@code thirdperson_righthand}/{@code firstperson_righthand}
+ * 五档统一变换，保证所有普通方块的物品展示行为一致。
  * </p>
  * <p>
  * 背景：Blockbench 导出的方块模型元素常超出标准 {@code [0,16]} 单位边界
- * （如公交站顶棚跨度达 48 单位）。若无 display 缩放（普通方块仅有 parent），
- * 物品栏会按模型原始尺寸无约束渲染，导致模型溢出到相邻格子。
+ * （如公交站顶棚跨度达 48 单位），且几何中心不一定落在 {@code (8,8,8)}。
+ * 前者导致手持/物品栏无约束溢出（大模型直接遮挡视野），
+ * 后者导致渲染时 {@code translate(-0.5)} 无法把模型中心对齐原点，绕原点旋转产生错位。
  * </p>
  * <p>
+ * 统一逻辑：
+ * <ul>
+ *     <li>缩放：统一乘以 {@code min(1, 16/最大跨度)}，使超界模型投影尺寸与标准方块一致</li>
+ *     <li>平移：叠加中心修正量 {@code Δ = -R·S·((C-8)/16)}，消除几何中心偏移引起的错位</li>
+ *     <li>档位：五档全部使用官方穿透，左手档位依赖引擎自动镜像</li>
+ * </ul>
  * 职责分离：
  * <ul>
  *     <li>{@link CustomBlockModelProvider} — 基础生成 blockstate 与基础物品模型</li>
  *     <li>{@link RoadSignsBlockDataProvider} — 路标类 gui_light / display 特化模板</li>
- *     <li>本类 — 按包围盒自动推导通用方块的 GUI 缩放，补齐 display 配置</li>
+ *     <li>本类 — 按包围盒统一推导普通方块的完整 display 配置</li>
  * </ul>
  * </p>
  *
@@ -53,14 +61,50 @@ public class ItemDisplayScaleProvider extends FabricModelProvider {
 	/** Gson 实例，用于格式化输出 JSON（缩进 2 空格） */
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
-	/** 官方 block/block.json 的 GUI 缩放基准（对应 16 单位标准模型） */
-	private static final float GUI_SCALE_STANDARD = 0.625f;
-	/** 标准方块模型单边长度（单位像素） */
+	/** 标准方块模型单边长度（单位像素，16 像素 = 1 方块） */
 	private static final float MODEL_EDGE_STANDARD = 16.0f;
-	/** 官方 GUI 旋转（isometric 视角） */
+	/** 标准方块模型几何中心坐标（单位像素） */
+	private static final Vector3f MODEL_CENTER_STANDARD = new Vector3f(8.0f, 8.0f, 8.0f);
+
+	// ---- 官方 block/block.json display 基准模板 ----
+
+	/** 官方 GUI 档旋转（isometric 视角） */
 	private static final float[] GUI_ROTATION = {30f, 225f, 0f};
-	/** 官方 GUI 平移 */
+	/** 官方 GUI 档平移 */
 	private static final float[] GUI_TRANSLATION = {0f, 0f, 0f};
+	/** 官方 GUI 档缩放基准（对应 16 单位标准模型） */
+	private static final float GUI_SCALE_STANDARD = 0.625f;
+
+	/** 官方 ground 档旋转 */
+	private static final float[] GROUND_ROTATION = {0f, 0f, 0f};
+	/** 官方 ground 档平移 */
+	private static final float[] GROUND_TRANSLATION = {0f, 3f, 0f};
+	/** 官方 ground 档缩放基准 */
+	private static final float GROUND_SCALE_STANDARD = 0.25f;
+
+	/** 官方 fixed 档旋转 */
+	private static final float[] FIXED_ROTATION = {0f, 0f, 0f};
+	/** 官方 fixed 档平移 */
+	private static final float[] FIXED_TRANSLATION = {0f, 0f, 0f};
+	/** 官方 fixed 档缩放基准 */
+	private static final float FIXED_SCALE_STANDARD = 0.5f;
+
+	/** 官方 thirdperson_righthand 档旋转 */
+	private static final float[] THIRDPERSON_ROTATION = {75f, 45f, 0f};
+	/** 官方 thirdperson_righthand 档平移 */
+	private static final float[] THIRDPERSON_TRANSLATION = {0f, 2.5f, 0f};
+	/** 官方 thirdperson_righthand 档缩放基准 */
+	private static final float THIRDPERSON_SCALE_STANDARD = 0.375f;
+
+	/** 官方 firstperson_righthand 档旋转 */
+	private static final float[] FIRSTPERSON_ROTATION = {0f, 45f, 0f};
+	/** 官方 firstperson_righthand 档平移 */
+	private static final float[] FIRSTPERSON_TRANSLATION = {0f, 0f, 0f};
+	/** 官方 firstperson_righthand 档缩放基准 */
+	private static final float FIRSTPERSON_SCALE_STANDARD = 0.4f;
+
+	/** 模型包围盒信息（单位像素）。 */
+	private record ModelBounds(float maxSpan, float centerX, float centerY, float centerZ) {}
 
 	/** 元素 8 个角点的局部坐标组合（0/1 对应 from/to 各轴） */
 	private static final int[][] CORNER_MASK = {
@@ -103,7 +147,7 @@ public class ItemDisplayScaleProvider extends FabricModelProvider {
 	}
 
 	/**
-	 * 自动扫描本模组方块，为无特化 display 的普通方块补齐自适应 GUI 缩放。
+	 * 自动扫描本模组方块，为无特化 display 的普通方块生成统一物品模型。
 	 * <p>
 	 * 规则：
 	 * <ul>
@@ -114,8 +158,10 @@ public class ItemDisplayScaleProvider extends FabricModelProvider {
 	 *         <b>不由此跳过</b>——其包围盒由父基础模型回退计算（见
 	 *         {@link #resolveInheritedBaseModelPath}）</li>
 	 * </ul>
-	 * 缩放公式：{@code scale = min(0.625, 0.625 * 16 / 最大跨度)}，
-	 * 保证超界模型投影尺寸与官方标准方块一致，不再溢出相邻格子。
+	 * 展示逻辑：以官方 {@code block/block.json} 五档 display 为基准模板，
+	 * 每档缩放乘以 {@code min(1, 16/最大跨度)} 保证超界模型投影一致，
+	 * 每档平移叠加中心修正量消除几何中心偏移导致的错位
+	 * （详见 {@link #writeUnifiedItemModel}）。
 	 * </p>
 	 *
 	 * @param generator 物品模型生成器（本类直接写文件，未使用）
@@ -137,30 +183,30 @@ public class ItemDisplayScaleProvider extends FabricModelProvider {
 				continue;
 			}
 
-			float maxSpan = readBlockModelMaxSpan(block);
-			if (maxSpan <= 0.0f) {
+			ModelBounds bounds = readBlockModelBounds(block);
+			if (bounds == null) {
 				continue;
 			}
 
-			float guiScale = Math.min(GUI_SCALE_STANDARD, GUI_SCALE_STANDARD * MODEL_EDGE_STANDARD / maxSpan);
-			writeScaledItemModel(blockId, guiScale);
+			writeUnifiedItemModel(blockId, bounds);
 		}
 	}
 
 	// ==================== 包围盒计算 ====================
 
 	/**
-	 * 读取方块模型并计算所有元素 AABB 的最大跨度。
+	 * 读取方块模型并计算所有元素 AABB 的最大跨度与几何中心。
 	 * <p>
 	 * 仅统计 {@code elements} 数组中各元素的 {@code from}/{@code to} 包围盒：
 	 * 若元素含角度非 0 的 {@code rotation}，则先对 8 个角点执行旋转
 	 * 再合成该元素的实际 AABB，从而正确反映旋转后的外扩范围。
+	 * 最终以所有元素的并集包围盒计算最大跨度和几何中心（均为模型像素坐标）。
 	 * </p>
 	 *
 	 * @param block 目标方块
-	 * @return 最大跨度（x/y/z 最大值）；模型缺失或无可解析元素时返回 0
+	 * @return 包围盒信息；模型缺失或无可解析元素时返回 {@code null}
 	 */
-	private float readBlockModelMaxSpan(Block block) {
+	private ModelBounds readBlockModelBounds(Block block) {
 		Identifier blockId = Registries.BLOCK.getId(block);
 		Path modelPath = resolveSourceBlockModelPath(blockId);
 		if (!Files.exists(modelPath)) {
@@ -170,7 +216,7 @@ public class ItemDisplayScaleProvider extends FabricModelProvider {
 			// 此处回退读取该父模型计算包围盒，保持物品模型与普通方块风格统一。
 			modelPath = resolveInheritedBaseModelPath(blockId);
 			if (modelPath == null) {
-				return 0.0f;
+				return null;
 			}
 		}
 
@@ -178,7 +224,7 @@ public class ItemDisplayScaleProvider extends FabricModelProvider {
 			JsonObject modelJson = GSON.fromJson(Files.readString(modelPath), JsonObject.class);
 			JsonArray elements = modelJson.getAsJsonArray("elements");
 			if (elements == null || elements.isEmpty()) {
-				return 0.0f;
+				return null;
 			}
 
 			float minX = Float.MAX_VALUE;
@@ -223,10 +269,19 @@ public class ItemDisplayScaleProvider extends FabricModelProvider {
 			float spanX = maxX - minX;
 			float spanY = maxY - minY;
 			float spanZ = maxZ - minZ;
-			return Math.max(spanX, Math.max(spanY, spanZ));
+			float maxSpan = Math.max(spanX, Math.max(spanY, spanZ));
+			// 所有元素退化（from == to）或缺失坐标时无法计算有效包围盒，
+			// 返回 null 以跳过该方块，避免后续 16/maxSpan 触发除零或无穷缩放
+			if (maxSpan <= 0.0f) {
+				return null;
+			}
+			float centerX = (minX + maxX) / 2.0f;
+			float centerY = (minY + maxY) / 2.0f;
+			float centerZ = (minZ + maxZ) / 2.0f;
+			return new ModelBounds(maxSpan, centerX, centerY, centerZ);
 		} catch (Exception e) {
 			// 单个模型解析失败不影响其它方块
-			return 0.0f;
+			return null;
 		}
 	}
 
@@ -305,29 +360,47 @@ public class ItemDisplayScaleProvider extends FabricModelProvider {
 	// ==================== 物品模型写出 ====================
 
 	/**
-	 * 按官方基准写入带 GUI 自适应缩放的物品模型。
+	 * 按官方模板写入五档统一的物品模型。
 	 * <p>
 	 * 结构：{@code parent} 指向方块模型 + {@code gui_light front} +
-	 * {@code display.gui}（官方旋转/平移 + 计算所得缩放）。
+	 * {@code display}（gui/ground/fixed/thirdperson_righthand/firstperson_righthand 五档）。
+	 * </p>
+	 * <p>
+	 * 每个档位的处理逻辑一致：
+	 * <ul>
+	 *     <li>缩放 = 官方基准缩放 × {@code adaptScale}。
+	 *         其中 {@code adaptScale = min(1, 16/最大跨度)}，
+	 *         使超界模型（如公交站顶棚）的投影尺寸与标准方块一致。</li>
+	 *     <li>平移 = 官方基准平移 + 中心修正量。
+	 *         中心修正量用于抵消 {@code ItemRenderer} 统一追加的
+	 *         {@code translate(-0.5,-0.5,-0.5)} 在几何中心偏离 {@code (8,8,8)}
+	 *         时产生的旋转错位（详见 {@link #computeCenterFix}）。</li>
+	 * </ul>
 	 * </p>
 	 *
-	 * @param blockId  方块注册表 Identifier
-	 * @param guiScale 计算所得 GUI 缩放值
+	 * @param blockId 方块注册表 Identifier
+	 * @param bounds  模型包围盒信息（最大跨度 + 几何中心）
 	 */
-	private void writeScaledItemModel(Identifier blockId, float guiScale) {
+	private void writeUnifiedItemModel(Identifier blockId, ModelBounds bounds) {
 		Identifier blockModelId = new Identifier(blockId.getNamespace(), "block/" + blockId.getPath());
+
+		float adaptScale = Math.min(1.0f, MODEL_EDGE_STANDARD / bounds.maxSpan());
 
 		JsonObject root = new JsonObject();
 		root.addProperty("parent", blockModelId.toString());
 		root.addProperty("gui_light", "front");
 
 		JsonObject display = new JsonObject();
-		JsonObject gui = new JsonObject();
-		gui.add("rotation", toJsonArray(GUI_ROTATION));
-		gui.add("translation", toJsonArray(GUI_TRANSLATION));
-		gui.add("scale", toJsonArray(
-			new float[]{guiScale, guiScale, guiScale}));
-		display.add("gui", gui);
+		display.add("gui", createDisplayEntry(
+			GUI_ROTATION, GUI_TRANSLATION, GUI_SCALE_STANDARD, adaptScale, bounds));
+		display.add("ground", createDisplayEntry(
+			GROUND_ROTATION, GROUND_TRANSLATION, GROUND_SCALE_STANDARD, adaptScale, bounds));
+		display.add("fixed", createDisplayEntry(
+			FIXED_ROTATION, FIXED_TRANSLATION, FIXED_SCALE_STANDARD, adaptScale, bounds));
+		display.add("thirdperson_righthand", createDisplayEntry(
+			THIRDPERSON_ROTATION, THIRDPERSON_TRANSLATION, THIRDPERSON_SCALE_STANDARD, adaptScale, bounds));
+		display.add("firstperson_righthand", createDisplayEntry(
+			FIRSTPERSON_ROTATION, FIRSTPERSON_TRANSLATION, FIRSTPERSON_SCALE_STANDARD, adaptScale, bounds));
 
 		root.add("display", display);
 
@@ -338,8 +411,75 @@ public class ItemDisplayScaleProvider extends FabricModelProvider {
 			Files.createDirectories(outputPath.getParent());
 			Files.writeString(outputPath, GSON.toJson(root));
 		} catch (IOException e) {
-			throw new RuntimeException("Failed to write scaled item model for " + blockId, e);
+			throw new RuntimeException("Failed to write unified item model for " + blockId, e);
 		}
+	}
+
+	/**
+	 * 创建单个 display 变换条目（基准模板 + 自适应缩放 + 中心修正）。
+	 *
+	 * @param baseRotation    官方基准旋转 [x, y, z]（度）
+	 * @param baseTranslation 官方基准平移 [x, y, z]
+	 * @param baseScale       官方基准缩放（对应 16 单位标准模型）
+	 * @param adaptScale      按模型最大跨度的自适应缩放因子
+	 * @param bounds          模型包围盒信息（几何中心用于错位修正）
+	 * @return JSON 对象
+	 */
+	private JsonObject createDisplayEntry(float[] baseRotation, float[] baseTranslation,
+										  float baseScale, float adaptScale, ModelBounds bounds) {
+		float finalScale = baseScale * adaptScale;
+		float[] centerFix = computeCenterFix(baseRotation, finalScale, bounds);
+
+		JsonObject entry = new JsonObject();
+		entry.add("rotation", toJsonArray(baseRotation));
+		entry.add("translation", toJsonArray(new float[]{
+			baseTranslation[0] + centerFix[0],
+			baseTranslation[1] + centerFix[1],
+			baseTranslation[2] + centerFix[2]
+		}));
+		entry.add("scale", toJsonArray(new float[]{finalScale, finalScale, finalScale}));
+		return entry;
+	}
+
+	/**
+	 * 计算模型错位的平移修正量。
+	 * <p>
+	 * {@code ItemRenderer} 渲染物品时在 display 变换后统一追加
+	 * {@code translate(-0.5,-0.5,-0.5)}（方块单位，等价 8 像素），
+	 * 其目的是把标准模型中心 {@code (8,8,8)} 对齐到原点再旋转缩放。
+	 * 超界模型的几何中心 {@code C} 偏离 {@code (8,8,8)} 时，经过该平移后
+	 * 中心仍不在原点，绕原点旋转便产生可视错位。
+	 * </p>
+	 * <p>
+	 * 修正思路：在 display 平移中预先补偿 {@code Δ = -R·S·((C-8)/16)}，
+	 * 其中 {@code R} 为档位旋转、{@code S} 为该档最终缩放。这样最终变换后
+	 * 模型中心恰好落在官方基准平移位置，与标准方块展示行为完全一致。
+	 * 旋转与缩放均先在模型自身局部空间执行，再被基准平移定位，
+	 * 因此修正量与基线平移无关，可直接相加。
+	 * </p>
+	 *
+	 * @param rotation   档位旋转 [x, y, z]（度）
+	 * @param finalScale 该档最终缩放值
+	 * @param bounds     模型包围盒信息（几何中心）
+	 * @return 平移修正量 [x, y, z]
+	 */
+	private float[] computeCenterFix(float[] rotation, float finalScale, ModelBounds bounds) {
+		// 几何中心相对标准中心的偏差（像素）换算为方块单位
+		Vector3f offset = new Vector3f(
+			bounds.centerX() - MODEL_CENTER_STANDARD.x,
+			bounds.centerY() - MODEL_CENTER_STANDARD.y,
+			bounds.centerZ() - MODEL_CENTER_STANDARD.z);
+		offset.div(MODEL_EDGE_STANDARD);
+		offset.mul(finalScale);
+
+		// 与 Transformation.apply 相同的方式构造旋转四元数（X→Y→Z 欧拉角）
+		Quaternionf quat = new Quaternionf().rotationXYZ(
+			(float) Math.toRadians(rotation[0]),
+			(float) Math.toRadians(rotation[1]),
+			(float) Math.toRadians(rotation[2]));
+		offset.rotate(quat);
+
+		return new float[]{-offset.x, -offset.y, -offset.z};
 	}
 
 	/**

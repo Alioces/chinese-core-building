@@ -1,6 +1,6 @@
 # 渲染管线技术方案与实施报告
 
-> 状态：反映当前代码实际实现 · 最近更新包含 2026-12-03 长椅端头贴图/物品模型修复记录、2026-12-04 街道块零分配优化记录与 2026-12-08 文字渲染热路径缓存优化记录
+> 状态：反映当前代码实际实现 · 最近更新包含 2026-12-03 长椅端头贴图/物品模型修复记录、2026-12-04 街道块零分配优化记录、2026-12-08 文字渲染热路径缓存优化记录与 2026-12-13 普通方块物品模型五档统一展示记录
 
 ---
 
@@ -9,10 +9,10 @@
 |------|------|
 | **文档名称** | 声明式渲染管线：方案设计与实施报告 |
 | **编写时间** | 2026-10-29 |
-| **最近修订** | 2026-12-08 |
+| **最近修订** | 2026-12-13 |
 | **作者** | Alioces &lt;1832321966@qq.com&gt; |
 | **审核人** | Alioces |
-| **文档状态** | 已审核；§3 完成/待完成状态已与 2026-12-03 修复同步；§7.6 关键设计决策已补充 2026-12-04 街道块零分配/形状缓存与 2026-12-08 文字渲染热路径缓存 |
+| **文档状态** | 已审核；§3 完成/待完成状态已与 2026-12-13 物品模型五档统一展示同步；§7.6 关键设计决策已补充 2026-12-04 街道块零分配/形状缓存、2026-12-08 文字渲染热路径缓存与 2026-12-13 五档统一展示 |
 
 **修订记录**
 
@@ -24,6 +24,7 @@
 | v1.3 | 2026-12-03 | Alioces | bench01 right 端头改用独立端头贴图（左右端头几何镜像共用端面贴图）；26 个长椅木材变种物品模型纳入数据生成统一缩放管线（含 dark_oak/pale_oak 双下划线命名的父模型回退） |
 | v1.4 | 2026-12-04 | Alioces | 街道块形状/偏移零分配优化：`Offset.getOffset` 零分配约定（共享 `ZERO_OFFSET` + 朝向查找表，`OffsetDecorator` 同步复用）；`StreetBlock` FACING 形状缓存、`EmergencyTelephoneBoothBlock` outline/collision 缓存，消除 `root.tick` 掉刻；阶段三新增 5.9 完成条目 |
 | v1.5 | 2026-12-08 | Alioces | 文字渲染热路径缓存优化（像素级不变）：`TextBlockRenderer` 装饰器链按 BlockState 缓存 + 消除重复 `getLines()`；`TextDecorator` 套字体 / 发光排版结果 LRU 缓存；旋转四元数静态常量；阶段三新增 5.10 完成条目，§7.6 补充对应设计决策 |
+| v1.6 | 2026-12-13 | Alioces | 普通方块物品模型五档统一展示：`ItemDisplayScaleProvider` 升级为按官方 block/block.json 五档基准自适应生成 display（gui/ground/fixed/thirdperson/firstperson）；新增 `ModelBounds` 统计几何中心、`computeCenterFix` 中心修正、`createDisplayEntry` 与 `writeUnifiedItemModel`；统一缩放 `min(1, 16/最大跨度)` 解决大模型遮挡视野，平移修正消除超界模型错位；§3.1 修复补充条目同步，路标类特化逻辑保持不变 |
 
 ---
 
@@ -223,6 +224,15 @@ flowchart TD
 | bench01 right 端头贴图修正 | right 端头模型变量 `#2` 改用独立端头贴图 `bench01-left_{wood}_2`（left/right 几何互为镜像，共用唯一端头贴图），修复两侧连接端头视觉重复 |
 | 26 个物品模型统一走数据生成 | 删除 `models/item` 下全部手写长椅物品模型 JSON（13×2 变种），改由 `ItemDisplayScaleProvider` 按包围盒自动计算 `display.gui` 缩放，全变种物品风格统一 |
 | 父模型逐段回退 | `resolveInheritedBaseModelPath()` 从末尾 `_` 逐段剥离回退查找基础模型路径，兼容 `dark_oak`/`pale_oak` 等双下划线木材名的变体物品模型包围盒计算 |
+
+**2026-12-13 修复补充（普通方块物品模型五档统一展示）**：
+
+| 修复项 | 说明 |
+|--------|------|
+| `ItemDisplayScaleProvider` 升级五档统一生成 | 原实现仅补齐 `display.gui` 缩放，手持档位缺失导致大型物品在手中无约束渲染遮挡视野。现改为读取官方 `block/block.json` 五档基准参数，为所有普通方块物品模型生成 gui/ground/fixed/thirdperson_righthand/firstperson_righthand 完整五档 display |
+| 自适应缩放 + 中心修正 | `readBlockModelBounds()` 同时统计包围盒最大跨度与几何中心；统一缩放因子 `min(1, 16/最大跨度)` 约束大型模型；`computeCenterFix()` 按档位旋转与缩放反推中心补偿平移 `Δ = -R·S·((C-8)/16)`，消除超界模型（几何中心 ≠ (8,8,8)）绕原点旋转导致的错位 |
+| 生成范围 | 69 个普通方块物品模型均具备完整五档 display，无缺失档位；路标类保持 `RoadSignsBlockDataProvider` 硬编码特化模板不变 |
+| 输入防御 | 最大跨度非正数时返回 null 跳过生成，避免除零与异常值（生成结果无 NaN/Infinity） |
 
 ### 3.2 待完成项 🚧
 

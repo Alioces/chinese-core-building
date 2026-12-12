@@ -9,7 +9,7 @@
 |------|------|
 | **文档名称** | 方块能力接口 API 文档 |
 | **编写时间** | 2026-10-29 |
-| **最近修订** | 2026-12-08 |
+| **最近修订** | 2026-12-13 |
 | **作者** | Alioces &lt;1832321966@qq.com&gt; |
 | **审核人** | Alioces |
 | **文档状态** | 已审核，接口层次与当前代码一致 |
@@ -23,6 +23,7 @@
 | v1.2 | 2026-12-03 | Alioces | 同步长椅系列纹理变量约定（bench01 left/right 端头共享独立端头贴图、long 复用主系列贴图）；补充 `StatefulTextureProvider` 覆盖映射与物品模型统一数据生成状态 |
 | v1.3 | 2026-12-04 | Alioces | §3.3 Offset 同步零分配优化：`getOffset` 返回类型修正为 `float[]`、明确禁逐查询分配数组、推荐预构建朝向查找表（`StreetBlock.buildFacingOffsetTable`）与共享 `ZERO_OFFSET` 常量范式 |
 | v1.4 | 2026-12-08 | Alioces | §3.5 文字渲染热路径缓存同步：`TextBlockRenderer` 装饰器链按 BlockState 缓存（`chainCache` computeIfAbsent）、`TextDecorator` 套字体/发光排版 LRU 缓存、旋转四元数静态常量 `FACE_OUTSIDE_ROTATION`，更新文字绘制细节表与关键一致性保证说明 |
+| v1.5 | 2026-12-13 | Alioces | 物品模型统一数据生成状态升级：`ItemDisplayScaleProvider` 由仅补 `display.gui` 缩放扩展为按官方 block/block.json 五档基准生成完整 display（gui/ground/fixed/thirdperson/firstperson），新增 `ModelBounds` 几何中心统计与 `computeCenterFix` 中心平移修正，统一缩放 `min(1, 16/最大跨度)` 约束超界模型；路标类特化生成逻辑不变 |
 
 ---
 

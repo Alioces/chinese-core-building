@@ -9,7 +9,7 @@
 |------|------|
 | **文档名称** | 项目交接提示词（架构与约定速查） |
 | **编写时间** | 2026-10-31 |
-| **最近修订** | 2026-12-08 |
+| **最近修订** | 2026-12-13 |
 | **作者** | Alioces &lt;1832321966@qq.com&gt; |
 | **审核人** | Alioces |
 | **文档状态** | 已审核，与现有方块/客户端代码同步 |
@@ -23,6 +23,7 @@
 | v1.2 | 2026-12-03 | Alioces | 长椅系列：bench01 right 端头改用独立端头贴图（左右端头几何镜像共用贴图）；26 个木材变种物品模型删除手写 JSON 改由数据生成统一输出（ItemDisplayScaleProvider 自动缩放，父模型回退兼容 dark_oak/pale_oak 双下划线命名） |
 | v1.3 | 2026-12-04 | Alioces | 街道设施性能优化：接口图 Offset 返回类型修正为 `float[]`；`Offset.getOffset` 零分配（默认 `ZERO_OFFSET` + 朝向查找表）；`StreetBlock` FACING_SHAPE_CACHE 形状缓存与 `buildFacingOffsetTable`；`EmergencyTelephoneBoothBlock` outline/collision 缓存消除掉刻 |
 | v1.4 | 2026-12-08 | Alioces | 文字渲染热路径性能优化（像素级不变）：`TextBlockRenderer` 按 BlockState 缓存装饰器链（`chainCache` computeIfAbsent，免每帧链重建）并改用 `getLineCount()` 判空；`TextDecorator` 新增套字体 / 发光排版 LRU 缓存（各 128 条）与静态旋转四元数 `FACE_OUTSIDE_ROTATION` |
+| v1.5 | 2026-12-13 | Alioces | 普通方块物品模型五档统一展示：`ItemDisplayScaleProvider` 从仅补 `display.gui` 缩放升级为按官方 block/block.json 五档基准生成完整 display（gui/ground/fixed/thirdperson/firstperson）；新增 `ModelBounds`（最大跨度+几何中心）、`computeCenterFix` 中心修正与 `writeUnifiedItemModel`；统一缩放 `min(1, 16/最大跨度)` 解决大模型遮挡视野，路标类特化逻辑保持不变 |
 
 ---
 
@@ -721,6 +722,7 @@ $env:JAVA_HOME="E:\Java-jdk\21"
 | `src/client/.../gui/` | 文字编辑屏幕（`AbstractTextScreen`、`TextBlockScreen`、`SingleLineScreen`、`SimpleTextScreen` 等） |
 | `src/client/.../datagen/ChineseCoreBuildingDataGenerator.java` | 数据生成入口（fabric-datagen entrypoint） |
 | `src/client/.../datagen/CustomBlockModelProvider.java` | 基础模型生成器（自动扫描 CustomBlock 生成 blockstate，跳过已手写资源） |
+| `src/client/.../datagen/ItemDisplayScaleProvider.java` | 普通方块物品模型统一展示生成器（按官方 block/block.json 五档基准自适应生成 gui/ground/fixed/thirdperson/firstperson display；`ModelBounds` 统计最大跨度+几何中心，统一缩放 `min(1, 16/跨度)`，`computeCenterFix` 中心修正消除超界模型错位） |
 | `src/client/.../datagen/RoadSignsBlockDataProvider.java` | 路标特化生成器（追加 gui_light 和 display 配置） |
 | `src/client/.../ChineseCoreBuildingClient.java` | 客户端 6 步注册流程 |
 | `apiWiki.md` | 完整 API 文档 + 接口层次图 + 使用示例 |
