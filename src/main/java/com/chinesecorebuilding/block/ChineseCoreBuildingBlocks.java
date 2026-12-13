@@ -359,5 +359,7 @@ public class ChineseCoreBuildingBlocks {
     public static void initialize() {
         // 批量注册 bench01 / bench02 的木材变种（共 26 个独立方块）
         BenchWoodVariant.registerAll();
+        // 批量注册街道设施系列变体（长椅03/04、公交站、告示板01、盲道）
+        TextureVariantRegistry.registerAll();
     }
 }

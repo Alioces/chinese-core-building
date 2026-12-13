@@ -1,7 +1,13 @@
 package com.chinesecorebuilding.block.street;
 
 import com.chinesecorebuilding.block.properties.RenderLayerType;
+import com.chinesecorebuilding.block.properties.model.StatefulTextureProvider;
+import com.chinesecorebuilding.util.handler.TextureOverrideHandler;
+import com.chinesecorebuilding.util.handler.TextureOverrideSupport;
 import net.minecraft.block.BlockState;
+
+import java.util.Collections;
+import java.util.Map;
 
 /**
  * 公交站顶棚支架方块。
@@ -9,11 +15,14 @@ import net.minecraft.block.BlockState;
  * 公交站屋顶的支撑结构，具有 Z=-16 像素的渲染偏移。
  * 与 {@link BusStopRoofBlock}（公交站顶棚）语义不同，独立注册为单独类，
  * 即使两者的 offset 逻辑完全相同。
+ * 同时实现 {@link StatefulTextureProvider}，支持静态纹理覆盖：
+ * 一个实例对应一个变种（bus_stop_roof_bracket / bus_stop_roof_bracket02）。
  * </p>
  *
  * @see BusStopRoofBlock
+ * @see StatefulTextureProvider
  */
-public class BusStopRoofBracketBlock extends StreetBlock {
+public class BusStopRoofBracketBlock extends StreetBlock implements StatefulTextureProvider {
 
     /** 支架的 Z 轴偏移量（单位：方块），-16 像素 */
     private static final float BRACKET_OFFSET = -1.0f;
@@ -21,13 +30,37 @@ public class BusStopRoofBracketBlock extends StreetBlock {
     /** 按朝向索引的偏移量查找表，静态初始化一次构建，运行时 O(1) 读取。 */
     private static final float[][] FACING_OFFSETS = buildFacingOffsetTable(BRACKET_OFFSET);
 
+    /** 纹理变量名（不带 # 前缀）到贴图路径的覆盖映射，空映射表示不覆盖。 */
+    private final Map<String, String> textureOverrides;
+
     /**
-     * 构造函数。
+     * 构造函数（无纹理覆盖，用于基础实例）。
      *
      * @param settings 方块属性配置
      */
     public BusStopRoofBracketBlock(Settings settings) {
+        this(settings, Collections.emptyMap());
+    }
+
+    /**
+     * 构造函数（带静态纹理覆盖，用于变种实例）。
+     *
+     * @param settings         方块属性配置
+     * @param textureOverrides 纹理变量名（不带 # 前缀）到贴图路径的覆盖映射，空映射表示不覆盖
+     */
+    public BusStopRoofBracketBlock(Settings settings, Map<String, String> textureOverrides) {
         super(settings);
+        this.textureOverrides = textureOverrides;
+    }
+
+    /**
+     * 返回静态贴图覆盖处理器，复用 {@link TextureOverrideSupport} 统一工厂。
+     *
+     * @return 纹理变量 → 贴图路径 的静态覆盖处理器
+     */
+    @Override
+    public TextureOverrideHandler getTextureOverrideHandler() {
+        return TextureOverrideSupport.staticHandler(textureOverrides);
     }
 
     /**

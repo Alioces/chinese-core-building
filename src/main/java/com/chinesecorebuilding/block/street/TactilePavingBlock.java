@@ -1,5 +1,8 @@
 package com.chinesecorebuilding.block.street;
 
+import com.chinesecorebuilding.block.properties.model.StatefulTextureProvider;
+import com.chinesecorebuilding.util.handler.TextureOverrideHandler;
+import com.chinesecorebuilding.util.handler.TextureOverrideSupport;
 import com.chinesecorebuilding.util.shape.ShapePreset;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.ShapeContext;
@@ -7,25 +10,54 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.BlockView;
 
+import java.util.Collections;
+import java.util.Map;
+
 /**
  * 盲道方块。
  * <p>
  * 有方向的街道地面方块，放置时面向玩家。
  * 继承 {@link StreetBlock} 获得 Directional + Layered + Offset 默认能力。
+ * 同时实现 {@link StatefulTextureProvider}，支持静态纹理覆盖：
+ * 一个实例对应一个变种（tactile_paving_tile01 / tactile_paving_tile01_yellow、
+ * tactile_paving_tile02 / tactile_paving_tile02_02），覆盖映射在模型加载阶段写入纹理表。
  * </p>
- * <p>
- * 一个类注册 tactile_paving_tile01/02 两个实例，共用方块行为。
- * </p>
+ *
+ * @see StatefulTextureProvider
  */
-public class TactilePavingBlock extends StreetBlock {
+public class TactilePavingBlock extends StreetBlock implements StatefulTextureProvider {
+
+    /** 纹理变量名（不带 # 前缀）到贴图路径的覆盖映射，空映射表示不覆盖。 */
+    private final Map<String, String> textureOverrides;
 
     /**
-     * 构造函数。
+     * 构造函数（无纹理覆盖，用于基础实例）。
      *
      * @param settings 方块属性配置
      */
     public TactilePavingBlock(Settings settings) {
+        this(settings, Collections.emptyMap());
+    }
+
+    /**
+     * 构造函数（带静态纹理覆盖，用于变种实例）。
+     *
+     * @param settings         方块属性配置
+     * @param textureOverrides 纹理变量名（不带 # 前缀）到贴图路径的覆盖映射，空映射表示不覆盖
+     */
+    public TactilePavingBlock(Settings settings, Map<String, String> textureOverrides) {
         super(settings);
+        this.textureOverrides = textureOverrides;
+    }
+
+    /**
+     * 返回静态贴图覆盖处理器，复用 {@link TextureOverrideSupport} 统一工厂。
+     *
+     * @return 纹理变量 → 贴图路径 的静态覆盖处理器
+     */
+    @Override
+    public TextureOverrideHandler getTextureOverrideHandler() {
+        return TextureOverrideSupport.staticHandler(textureOverrides);
     }
 
     /**
