@@ -153,16 +153,24 @@ public class ChineseCoreBuildingGroups {
                         entries.add(ChineseCoreBuildingBlocks.manhole_cover03.asItem());
                         entries.add(ChineseCoreBuildingBlocks.tactile_paving_tile01.asItem());
                         entries.add(ChineseCoreBuildingBlocks.tactile_paving_tile02.asItem());
+                        entries.add(Registries.BLOCK.get(id("tactile_paving_tile01_yellow")).asItem());
+                        entries.add(Registries.BLOCK.get(id("tactile_paving_tile02_2")).asItem());
                         entries.add(ChineseCoreBuildingBlocks.curb.asItem());
                         entries.add(ChineseCoreBuildingBlocks.door_plate.asItem());
                         entries.add(ChineseCoreBuildingBlocks.bus_stop_sign.asItem());
                         entries.add(ChineseCoreBuildingBlocks.bus_stop_notice_board.asItem());
+                        entries.add(Registries.BLOCK.get(id("bus_stop_notice_board02")).asItem());
                         entries.add(ChineseCoreBuildingBlocks.bus_stop_roof.asItem());
+                        entries.add(Registries.BLOCK.get(id("bus_stop_roof02")).asItem());
                         entries.add(ChineseCoreBuildingBlocks.bus_stop_roof_bracket.asItem());
+                        entries.add(Registries.BLOCK.get(id("bus_stop_roof_bracket02")).asItem());
                         entries.add(ChineseCoreBuildingBlocks.bus_stop_pole.asItem());
+                        entries.add(Registries.BLOCK.get(id("bus_stop_pole01")).asItem());
+                        entries.add(Registries.BLOCK.get(id("bus_stop_pole02")).asItem());
                         entries.add(ChineseCoreBuildingBlocks.monitor01.asItem());
                         entries.add(ChineseCoreBuildingBlocks.warninglight.asItem());
                         entries.add(ChineseCoreBuildingBlocks.utility_pole.asItem());
+                        entries.add(Registries.BLOCK.get(id("utility_pole_ground")).asItem());
                         entries.add(ChineseCoreBuildingBlocks.crossarm01.asItem());
                         entries.add(ChineseCoreBuildingBlocks.crossarm02.asItem());
                         entries.add(ChineseCoreBuildingBlocks.electrical_box01.asItem());
@@ -175,6 +183,8 @@ public class ChineseCoreBuildingGroups {
                         entries.add(ChineseCoreBuildingBlocks.green_belt_guardrail01.asItem());
                         entries.add(ChineseCoreBuildingBlocks.no_parking_signs.asItem());
                         entries.add(ChineseCoreBuildingBlocks.notice_board_01.asItem());
+                        entries.add(Registries.BLOCK.get(id("notice_board_01_1")).asItem());
+                        entries.add(Registries.BLOCK.get(id("notice_board_01_2")).asItem());
                         entries.add(ChineseCoreBuildingBlocks.parking_fee_qr_code.asItem());
                         entries.add(ChineseCoreBuildingBlocks.street_lamp.asItem());
                         entries.add(ChineseCoreBuildingBlocks.street_lamp_pole01.asItem());
@@ -198,7 +208,8 @@ public class ChineseCoreBuildingGroups {
      * <ul>
      *     <li>图标：长椅01 方块（{@link ChineseCoreBuildingBlocks#bench01}）</li>
      *     <li>显示名称：翻译键 {@code itemGroup.chinese-core-building.group.bench}</li>
-     *     <li>内容：原版 bench01~04 + bench01/bench02 的 13 种木材变种（共 30 个方块）</li>
+     * <li>内容：原版 bench01~04 + bench01/bench02 的 26 个木材变种
+     *     （13 种木材 × 主/次纹理槽位两个独立变种，共 60 个方块）</li>
      * </ul>
      */
     public static final ItemGroup BENCH_GROUP = Registry.register(
@@ -212,10 +223,14 @@ public class ChineseCoreBuildingGroups {
                         entries.add(ChineseCoreBuildingBlocks.bench02.asItem());
                         entries.add(ChineseCoreBuildingBlocks.bench03.asItem());
                         entries.add(ChineseCoreBuildingBlocks.bench04.asItem());
+                        entries.add(Registries.BLOCK.get(id("bench03_2")).asItem());
+                        entries.add(Registries.BLOCK.get(id("bench03_3")).asItem());
+                        entries.add(Registries.BLOCK.get(id("bench04_2")).asItem());
+                        entries.add(Registries.BLOCK.get(id("bench04_3")).asItem());
 
-                        for (String wood : BenchWoodVariant.WOOD_TYPES) {
-                            entries.add(Registries.BLOCK.get(id("bench01_" + wood)).asItem());
-                            entries.add(Registries.BLOCK.get(id("bench02_" + wood)).asItem());
+                        for (String variant : BenchWoodVariant.VARIANT_NAMES) {
+                            entries.add(Registries.BLOCK.get(id("bench01_" + variant)).asItem());
+                            entries.add(Registries.BLOCK.get(id("bench02_" + variant)).asItem());
                         }
                     })
                     .build()

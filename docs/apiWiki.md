@@ -9,7 +9,7 @@
 |------|------|
 | **文档名称** | 方块能力接口 API 文档 |
 | **编写时间** | 2026-10-29 |
-| **最近修订** | 2026-12-13 |
+| **最近修订** | 2026-12-14 |
 | **作者** | Alioces &lt;1832321966@qq.com&gt; |
 | **审核人** | Alioces |
 | **文档状态** | 已审核，接口层次与当前代码一致 |
@@ -24,6 +24,7 @@
 | v1.3 | 2026-12-04 | Alioces | §3.3 Offset 同步零分配优化：`getOffset` 返回类型修正为 `float[]`、明确禁逐查询分配数组、推荐预构建朝向查找表（`StreetBlock.buildFacingOffsetTable`）与共享 `ZERO_OFFSET` 常量范式 |
 | v1.4 | 2026-12-08 | Alioces | §3.5 文字渲染热路径缓存同步：`TextBlockRenderer` 装饰器链按 BlockState 缓存（`chainCache` computeIfAbsent）、`TextDecorator` 套字体/发光排版 LRU 缓存、旋转四元数静态常量 `FACE_OUTSIDE_ROTATION`，更新文字绘制细节表与关键一致性保证说明 |
 | v1.5 | 2026-12-13 | Alioces | 物品模型统一数据生成状态升级：`ItemDisplayScaleProvider` 由仅补 `display.gui` 缩放扩展为按官方 block/block.json 五档基准生成完整 display（gui/ground/fixed/thirdperson/firstperson），新增 `ModelBounds` 几何中心统计与 `computeCenterFix` 中心平移修正，统一缩放 `min(1, 16/最大跨度)` 约束超界模型；路标类特化生成逻辑不变 |
+| v1.6 | 2026-12-14 | Alioces | 新增 §4.5 变种批量注册与代码构造子模型（纹理变种）专项讲解：`TextureVariantRegistry`（静态工具类 + registerAll 范式，14 个独立变种方块）、`BenchVariantModelResolver`（Series/Shape 枚举 + 空 elements 父继承子模型）、`TextureOverrideModelLoader`（Access Widener 写入 textureMap）、`ModelPluginRegistry.resolveBlock`（`stripRightmostSegment` 双分隔符逐段回退）、`ItemDisplayScaleProvider`（双模式父模型回退 + 标准基准优雅降级）；命名约定、纹理变量映射、同源覆盖语义全覆盖 |
 
 ---
 
@@ -695,6 +696,59 @@ flowchart LR
 - **装饰层（文字）的顶点**与模型本体走同一个 RenderContext，同样**零额外 Draw call**
 - **偏移零分配（2026-12-04）**：`getOffset` 处于渲染热路径，默认返回共享 `Offset.ZERO_OFFSET`，偏移方块预构建按朝向查找表，禁止逐查询分配 float 数组
 - **朝向形状缓存（2026-12-04）**：`StreetBlock` 按 (ShapePreset, FACING) 缓存旋转后形状、`EmergencyTelephoneBoothBlock` 按 BlockState 缓存 outline/collision 形状，碰撞/选择箱查询命中缓存而非重建体素形状
+
+### 4.5 变种批量注册与代码构造子模型（纹理变种）
+
+**目标**：同几何、仅贴图不同的系列（长椅 bench01/02 木材 13 种 × 主/次槽位、
+bench03/04 序号、公交站系列、告示板01、盲道、电线杆带底座）批量注册为**独立方块**，
+且**不复制任何几何 JSON**——以「代码构造子模型 + 父继承」替代。
+
+**命名约定**：`{基础名}{分隔符}{变种名}{形状后缀}`。
+- 形状后缀见 `Shape` 枚举：`MAIN`=`""`（无后缀）、`LEFT`=`-left`、`RIGHT`=`-right`、`LONG`=`-long`，与连接型 blockstate multipart（§3.10）配对；
+- 分隔符按系列声明：木材/序号/告示板01/盲道/电线杆系列为`_`，公交站系列为空串（与注册名完全一致，如 `bus_stop_roof02`、`utility_pole_ground`）。
+
+**服务端侧：`TextureVariantRegistry`（静态工具类 + `registerAll()` 范式，仿 `BenchWoodVariant`）**
+- 每个变种注册为独立方块（`ChineseCoreBuildingBlocks.registerAll()` 调用），
+  复用对应基础方块类 + 静态纹理覆盖构造函数；每个变种同步注册对应 `BlockItem`。
+- 各系列纹理变量常量从基础模型 JSON 逐一确认（bench03=`"0"`、bench04=`"1"`、
+  公告牌=`"3"`、顶棚=`"1"`、支架=`"0"`、柱主/左/右=`"2"/"0"/"1"`、告示板01=`"2"`、
+  盲道=`"3"`、电线杆=`"0"`），覆盖映射**单点定义**，方块注册与模型解析两处复用，
+  保证「方块看到的贴图」与「模型渲染的贴图」同源。
+- 电线杆：`utility_pole_ground` 独立变种，主纹理变量覆盖到 `utility_pole-ground.png`
+  （带底座外形），与使用 `utility_pole.png` 的基础块构成两个方块变种。
+
+**能力接口链**：`StatefulTextureProvider extends ModelBakeDecorator`（见 §4.1）→
+`getTextureOverrideHandler()` 返回 `TextureOverrideHandler`；带纹理变种方块构造时用
+`TextureOverrideSupport.staticHandler(overrides)` 一键补全 `#` 前缀并包装为不可变映射。
+
+**客户端侧：`BenchVariantModelResolver`（模型加载拦截）**
+- `Series` 枚举声明每条系列（基础名、分隔符、变种名清单、形状集、覆盖工厂）；
+- `buildVariants()` 展开 `Series × 变种 × Shape` 生成「变体模型 ID → 父模型 + 覆盖映射」；
+- 通过 Fabric `ModelResolver` 拦截变体模型 ID，返回代码构造的空 `elements`
+  `JsonUnbakedModel`——parent 指针继承基础模型几何、自有 textureMap 承载覆盖，
+  与 vanilla JSON parent 机制完全等价，几何零重复。
+
+**`TextureOverrideModelLoader`（贴图覆盖静态消费端）**
+- `modifyModelOnLoad` 钩子：模型 ID 经 `ModelPluginRegistry.resolveBlock()` 解析方块，
+  若实现 `StatefulTextureProvider` 即把 handler 的 defaultState 覆盖映射写入
+  `JsonUnbakedModel.textureMap`（Access Widener 放开字段，替代反射；
+  Yarn 字段名反射在 remap 后必失败）。
+- 与 `BenchVariantModelResolver` 幂等共写同一覆盖，无副作用；
+  依赖 1.20.1 blocks atlas 的 directory source 自动收录 `textures/block/`，
+  替换贴图无需额外注册。
+
+**`ModelPluginRegistry.resolveBlock()`（模型 ID → 方块，样式装饰器命中关键）**
+- 从右向左逐段剥离最外层分段回退匹配：`stripRightmostSegment()` 同时支持 `-`
+  形状后缀与 `_` 变种分段（取最右分隔符剥除），**精确匹配优先**，已注册变种零回归。
+  保证旋转/偏移等样式装饰器对任意复合变种名均可命中方块。
+
+**数据生成：`ItemDisplayScaleProvider`（物品五档 display 统一输出）**
+- 各变种物品模型由 CustomBlockModelProvider 基础生成 + 本 provider 补齐 display，
+  包围盒计算对代码构造子模型按父基础模型回退：
+  `resolveInheritedBaseModelPath()` 双模式逐层回退（先剥尾部数字段适配
+  `bus_stop_roof02` 拼接命名，再剥 `_` 分段适配 `bench03_2` 序号命名）。
+- 优雅降级：父模型也无法解析时回退标准方块基准（16 单位、中心 8,8,8），
+  保证每个物品模型都具备完整五档 display，杜绝「仅 parent 无 display」残缺状态。
 
 ---
 

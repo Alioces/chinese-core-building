@@ -1,0 +1,8 @@
+{
+  "multipart": [
+    { "when": { "left": "false", "right": "false" }, "apply": { "model": "chinese-core-building:block/bench03_2" } },
+    { "when": { "left": "true",  "right": "false" }, "apply": { "model": "chinese-core-building:block/bench03_2-right" } },
+    { "when": { "left": "false", "right": "true"  }, "apply": { "model": "chinese-core-building:block/bench03_2-left" } },
+    { "when": { "left": "true",  "right": "true"  }, "apply": { "model": "chinese-core-building:block/bench03_2-long" } }
+  ]
+}

@@ -154,9 +154,9 @@ public class ItemDisplayScaleProvider extends FabricModelProvider {
 	 *     <li>仅处理 {@link CustomBlock} 实例（与基础模型生成范围一致）</li>
 	 *     <li>跳过 {@link RoadSignsBlock}——其 display 由硬编码模板决定，避免覆盖冲突</li>
 	 *     <li>跳过 {@code src/main/resources} 中已手写的物品模型</li>
-	 *     <li>跳过无有效包围盒的模型；代码构造的变体模型（如长椅木材变种）
-	 *         <b>不由此跳过</b>——其包围盒由父基础模型回退计算（见
-	 *         {@link #resolveInheritedBaseModelPath}）</li>
+	 *     <li>代码构造的变体模型（如长椅木材变种）的包围盒由父基础模型回退计算
+	 *         （见 {@link #resolveInheritedBaseModelPath}）；父模型也无法解析时
+	 *         优雅降级为标准方块基准，保证每个物品模型都具备完整 display</li>
 	 * </ul>
 	 * 展示逻辑：以官方 {@code block/block.json} 五档 display 为基准模板，
 	 * 每档缩放乘以 {@code min(1, 16/最大跨度)} 保证超界模型投影一致，
@@ -185,7 +185,14 @@ public class ItemDisplayScaleProvider extends FabricModelProvider {
 
 			ModelBounds bounds = readBlockModelBounds(block);
 			if (bounds == null) {
-				continue;
+				// 优雅降级：无法从模型或父模型计算实际包围盒时（模型缺失/无有效元素），
+				// 回退到标准方块基准（16 单位、中心 8,8,8），仍生成完整五档 display，
+				// 避免物品模型退回「仅 parent 无 display」的残缺状态。
+				bounds = new ModelBounds(
+					MODEL_EDGE_STANDARD,
+					MODEL_CENTER_STANDARD.x,
+					MODEL_CENTER_STANDARD.y,
+					MODEL_CENTER_STANDARD.z);
 			}
 
 			writeUnifiedItemModel(blockId, bounds);
@@ -535,27 +542,71 @@ public class ItemDisplayScaleProvider extends FabricModelProvider {
 	 * <p>
 	 * 无 JSON 文件的变体模型（如 {@code block/bench01_acacia}）运行时由
 	 * {@code BenchVariantModelResolver} 构造，几何继承自命名前缀对应的
-	 * 父基础模型（{@code block/bench01}）。此处按命名约定逐段回退：
-	 * {@code 父模型名 = 模型名去除末尾的 N 个 _ 分段}，木材名本身可能含下划线
-	 * （如 {@code dark_oak}、{@code pale_oak}），因此从后往前不断削减
-	 * {@code _} 分段，直到找到存在的父模型文件为止；全部落空则返回 {@code null}。
+	 * 父基础模型（{@code block/bench01}）。此处按命名约定逐段回退。
+	 * </p>
+	 * <p>
+	 * 支持两种变种命名模式（按优先级逐层尝试，哪一侧命中存在的基础文件即返回）：
+	 * <ul>
+	 *   <li>数字顺序直接拼接：公交站系列变种名无分隔符，如 {@code bus_stop_roof02} →
+	 *       {@code bus_stop_roof}、{@code bus_stop_notice_board02} →
+	 *       {@code bus_stop_notice_board}、{@code bus_stop_pole01} → {@code bus_stop_pole}。
+	 *       优先去除尾部数字段，可精确命中父模型（避免 _ 剥离先命中无关前缀）；</li>
+	 *   <li>下划线拼接：木材/序号系列如 {@code bench01_acacia} → {@code bench01}、
+	 *       {@code notice_board_01_1} → {@code notice_board_01}。木材名本身可能含下划线
+	 *       （如 {@code dark_oak}、{@code pale_oak}），因此需从后往前不断削减
+	 *       {@code _} 分段直到命中存在的文件。</li>
+	 * </ul>
+	 * 两种模式都是逐层削减的，全部落空则返回 {@code null}。
 	 * </p>
 	 *
 	 * @param blockId 方块注册表 Identifier
 	 * @return 存在的父基础模型 JSON 路径；无匹配时返回 {@code null}
 	 */
 	private Path resolveInheritedBaseModelPath(Identifier blockId) {
-		String modelName = blockId.getPath();
-		int separatorIndex = modelName.lastIndexOf('_');
-		while (separatorIndex > 0) {
-			String baseModelName = modelName.substring(0, separatorIndex);
-			Path baseModelPath = sourceBlockModelPath(blockId.getNamespace(), baseModelName);
-			if (Files.exists(baseModelPath)) {
-				return baseModelPath;
+		String namespace = blockId.getNamespace();
+		String prefix = blockId.getPath();
+		while (!prefix.isEmpty()) {
+			// 模式一：去除尾部数字段（公交站系列无分隔符拼接，如 bus_stop_roof02 → bus_stop_roof）
+			String digitStripped = stripTrailingDigits(prefix);
+			Path digitPath = digitStripped == null ? null : sourceBlockModelPath(namespace, digitStripped);
+			if (digitPath != null && Files.exists(digitPath)) {
+				return digitPath;
 			}
-			separatorIndex = modelName.lastIndexOf('_', separatorIndex - 1);
+
+			// 模式二：去除末尾 _ 分段（木材/序号系列，木材名可能含下划线需逐段削减）
+			int separatorIndex = prefix.lastIndexOf('_');
+			if (separatorIndex <= 0) {
+				break;
+			}
+			String prefixStripped = prefix.substring(0, separatorIndex);
+			Path prefixPath = sourceBlockModelPath(namespace, prefixStripped);
+			if (Files.exists(prefixPath)) {
+				return prefixPath;
+			}
+			prefix = prefixStripped;
 		}
 		return null;
+	}
+
+	/**
+	 * 去除字符串尾部由数字组成的分段（变种序号后缀）。
+	 * <p>
+	 * 用于公交站系列无分隔符直接拼接的变种名（如 {@code bus_stop_roof02}）。
+	 * </p>
+	 *
+	 * @param name 变种模型名
+	 * @return 去除尾部数字段后的前缀；无尾部数字或全为数字时返回 {@code null}
+	 */
+	private String stripTrailingDigits(String name) {
+		int index = name.length();
+		while (index > 0 && Character.isDigit(name.charAt(index - 1))) {
+			index--;
+		}
+		// 无尾部数字（index == length）或无可用前缀（index == 0）时不削减
+		if (index == name.length() || index == 0) {
+			return null;
+		}
+		return name.substring(0, index);
 	}
 
 	/**

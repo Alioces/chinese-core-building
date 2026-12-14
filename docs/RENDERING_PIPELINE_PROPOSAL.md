@@ -1,6 +1,6 @@
 # 渲染管线技术方案与实施报告
 
-> 状态：反映当前代码实际实现 · 最近更新包含 2026-12-03 长椅端头贴图/物品模型修复记录、2026-12-04 街道块零分配优化记录、2026-12-08 文字渲染热路径缓存优化记录与 2026-12-13 普通方块物品模型五档统一展示记录
+> 状态：反映当前代码实际实现 · 最近更新包含 2026-12-03 长椅端头贴图/物品模型修复记录、2026-12-04 街道块零分配优化记录、2026-12-08 文字渲染热路径缓存优化记录与 2026-12-13 普通方块物品模型五档统一展示记录、2026-12-14 变种批量注册与样式接管修复记录
 
 ---
 
@@ -9,10 +9,10 @@
 |------|------|
 | **文档名称** | 声明式渲染管线：方案设计与实施报告 |
 | **编写时间** | 2026-10-29 |
-| **最近修订** | 2026-12-13 |
+| **最近修订** | 2026-12-14 |
 | **作者** | Alioces &lt;1832321966@qq.com&gt; |
 | **审核人** | Alioces |
-| **文档状态** | 已审核；§3 完成/待完成状态已与 2026-12-13 物品模型五档统一展示同步；§7.6 关键设计决策已补充 2026-12-04 街道块零分配/形状缓存、2026-12-08 文字渲染热路径缓存与 2026-12-13 五档统一展示 |
+| **文档状态** | 已审核；§3 完成/待完成状态已与 2026-12-14 变种批量注册与样式接管同步；§7.6 关键设计决策已补充 2026-12-04 街道块零分配/形状缓存、2026-12-08 文字渲染热路径缓存、2026-12-13 五档统一展示、2026-12-14 纹理变种批量注册四决策 |
 
 **修订记录**
 
@@ -25,6 +25,7 @@
 | v1.4 | 2026-12-04 | Alioces | 街道块形状/偏移零分配优化：`Offset.getOffset` 零分配约定（共享 `ZERO_OFFSET` + 朝向查找表，`OffsetDecorator` 同步复用）；`StreetBlock` FACING 形状缓存、`EmergencyTelephoneBoothBlock` outline/collision 缓存，消除 `root.tick` 掉刻；阶段三新增 5.9 完成条目 |
 | v1.5 | 2026-12-08 | Alioces | 文字渲染热路径缓存优化（像素级不变）：`TextBlockRenderer` 装饰器链按 BlockState 缓存 + 消除重复 `getLines()`；`TextDecorator` 套字体 / 发光排版结果 LRU 缓存；旋转四元数静态常量；阶段三新增 5.10 完成条目，§7.6 补充对应设计决策 |
 | v1.6 | 2026-12-13 | Alioces | 普通方块物品模型五档统一展示：`ItemDisplayScaleProvider` 升级为按官方 block/block.json 五档基准自适应生成 display（gui/ground/fixed/thirdperson/firstperson）；新增 `ModelBounds` 统计几何中心、`computeCenterFix` 中心修正、`createDisplayEntry` 与 `writeUnifiedItemModel`；统一缩放 `min(1, 16/最大跨度)` 解决大模型遮挡视野，平移修正消除超界模型错位；§3.1 修复补充条目同步，路标类特化逻辑保持不变 |
+| v1.7 | 2026-12-14 | Alioces | 变种批量注册与样式接管修复：`TextureVariantRegistry` 批量注册 14 个独立变种方块（bench03/04、公交站×5、告示板01×2、盲道×2、utility_pole_ground）+ `BenchVariantModelResolver` 代码构造空 elements 父继承子模型（Series/Shape 枚举单点声明）；`TextureOverrideModelLoader` 静态写入 textureMap（Access Widener）；`resolveBlock` 升级 `stripRightmostSegment()` 双分隔符（`-`/`_`）逐段回退；`ItemDisplayScaleProvider` 双模式父模型回退（先剥尾部数字段再剥 `_` 分段）+ 标准基准优雅降级；§3.1 新增 2026-12-14 修复补充条目 |
 
 ---
 
@@ -233,6 +234,16 @@ flowchart TD
 | 自适应缩放 + 中心修正 | `readBlockModelBounds()` 同时统计包围盒最大跨度与几何中心；统一缩放因子 `min(1, 16/最大跨度)` 约束大型模型；`computeCenterFix()` 按档位旋转与缩放反推中心补偿平移 `Δ = -R·S·((C-8)/16)`，消除超界模型（几何中心 ≠ (8,8,8)）绕原点旋转导致的错位 |
 | 生成范围 | 69 个普通方块物品模型均具备完整五档 display，无缺失档位；路标类保持 `RoadSignsBlockDataProvider` 硬编码特化模板不变 |
 | 输入防御 | 最大跨度非正数时返回 null 跳过生成，避免除零与异常值（生成结果无 NaN/Infinity） |
+
+**2026-12-14 修复补充（变种批量注册与样式接管）**：
+
+| 修复项 | 说明 |
+|--------|------|
+| 纹理变种批量注册 | `TextureVariantRegistry.registerAll()` 新增 14 个独立变种方块（bench03/04 序号、公交站×5、告示板01×2、盲道×2、`utility_pole_ground`），复用基础方块类 + 静态纹理覆盖构造函数；纹理覆盖映射单点定义供注册与模型解析同源复用，避免紫黑方块 |
+| 代码构造父继承子模型 | `BenchVariantModelResolver` 以 `Series`/`Shape` 枚举展开「变体模型 ID → 父模型 + 覆盖映射」，通过 Fabric `ModelResolver` 返回空 `elements` 的 `JsonUnbakedModel`（parent 继承几何、自有 textureMap 承载覆盖），几何 JSON 零重复 |
+| `resolveBlock()` 双分隔符回退 | 从 2026-12-02 的仅剥 `-` 后缀升级为 `stripRightmostSegment()` 双分隔符（`-`/`_` 取最右）逐段回退，连接变体与变种名分段统一命中，样式装饰器（旋转/偏移）对全部非椅子变种生效 |
+| `ItemDisplayScaleProvider` 双模式父模型回退 | `resolveInheritedBaseModelPath()` 升级为先剥尾部数字段（适配 `bus_stop_roof02` 拼接命名）、再剥 `_` 分段（适配 `bench03_2` 序号命名）的双模式逐层回退 |
+| 优雅降级 | 父模型也无法解析时回退标准方块基准（16 单位、中心 8,8,8），保证每个物品模型都具备完整五档 display，杜绝「仅 parent 无 display」残缺状态 |
 
 ### 3.2 待完成项 🚧
 

@@ -9,7 +9,7 @@
 |------|------|
 | **文档名称** | 项目索引与快速入门 |
 | **编写时间** | 2026-10-29 |
-| **最近修订** | 2026-12-13 |
+| **最近修订** | 2026-12-14 |
 | **作者** | Alioces &lt;1832321966@qq.com&gt; |
 | **审核人** | Alioces |
 | **文档状态** | 已审核，与当前代码同步 |
@@ -24,6 +24,7 @@
 | v1.3 | 2026-12-04 | Alioces | 街道设施性能优化：`Offset.getOffset` 改为零分配常量/查找表（默认 `ZERO_OFFSET`），街区方块 `getOffset` 预构建按朝向查找表；`StreetBlock` 新增朝向形状缓存、`EmergencyTelephoneBoothBlock` 新增 outline/collision 形状缓存，消除掉刻；文档索引同步 |
 | v1.4 | 2026-12-08 | Alioces | 文字渲染热路径优化（像素级不变）：`TextBlockRenderer` 装饰器链按 BlockState 缓存（`chainCache` computeIfAbsent，消除每帧链重建与重复 getLines）；`TextDecorator` 套字体 / 发光排版结果 LRU 缓存（各 128 条，消除每帧每行 `Text.copy()` 与 `wrapLines`）；旋转四元数静态常量 `FACE_OUTSIDE_ROTATION`；文档索引同步 |
 | v1.5 | 2026-12-13 | Alioces | 普通方块物品模型五档统一展示：`ItemDisplayScaleProvider` 按官方 block/block.json 五档基准自适应生成 display（gui/ground/fixed/thirdperson/firstperson），统一缩放 `min(1, 16/最大跨度)` 解决大模型遮挡视野，`computeCenterFix` 中心修正消除超界模型错位；文档索引同步 |
+| v1.6 | 2026-12-14 | Alioces | 新增「纹理变种批量注册（同几何·异贴图）」索引节：`TextureVariantRegistry` 批量注册独立变种方块、`BenchVariantModelResolver` 代码构造父继承子模型、`TextureOverrideModelLoader` 写入 textureMap、`resolveBlock` 双分隔符回退、`ItemDisplayScaleProvider` 双模式父模型回退与优雅降级，链接 apiWiki §4.5；文档索引同步 |
 
 ---
 
@@ -85,6 +86,21 @@ src/
 | [HANDOVER_PROMPT.md](HANDOVER_PROMPT.md) | 项目交接提示词（设计方向、常见陷阱） |
 | [RENDERING_PIPELINE_PROPOSAL.md](RENDERING_PIPELINE_PROPOSAL.md) | 渲染管线技术方案与实施报告 |
 | [CODE_PHILOSOPHY.md](CODE_PHILOSOPHY.md) | 代码编写规范（20 条实施指南） |
+
+## 纹理变种批量注册（同几何·异贴图）
+
+同几何、仅贴图不同的系列批量注册为**独立方块**，且不复制任何几何 JSON——
+以「代码构造子模型 + 父继承」替代。全链路分服务端注册、客户端模型拦截、数据生成三步，
+详见 [apiWiki.md §4.5](apiWiki.md#45-变种批量注册与代码构造子模型纹理变种)：
+
+| 环节 | 类 / 方法 | 职责 |
+|------|-----------|------|
+| 服务端注册 | `TextureVariantRegistry.registerAll()` | 批量注册 14 个独立变种方块 + BlockItem（bench03/04 序号、公交站×5、告示板01×2、盲道×2、`utility_pole_ground`），复用基础方块类 + 静态纹理覆盖构造函数 |
+| 纹理覆盖映射 | `TextureVariantRegistry.*Overrides()` | 纹理变量常量与基础模型 JSON 一一对应，覆盖映射单点定义供注册与模型解析同源复用，杜绝紫黑方块 |
+| 客户端拦截 | `BenchVariantModelResolver` | `Series × 变种 × Shape` 枚举展开，返回空 `elements` 父继承子模型（parent 继承几何、自有 textureMap 承载覆盖） |
+| 静态消费端 | `TextureOverrideModelLoader` | `modifyModelOnLoad` 把覆盖写入 `JsonUnbakedModel.textureMap`（Access Widener 替代反射） |
+| 方块回退 | `ModelPluginRegistry.resolveBlock()` | `stripRightmostSegment()` 双分隔符（`-`/`_`）逐段回退，样式装饰器全命中 |
+| 物品 display | `ItemDisplayScaleProvider` | 双模式父模型回退（先剥尾部数字段、再剥 `_` 分段）+ 标准方块基准优雅降级 |
 
 ## 编译
 

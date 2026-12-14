@@ -47,12 +47,16 @@ import java.util.Map;
  * notice_board_01         "2"         03                         notice_board_01_1 / notice_board_01_2
  * tactile_paving_tile01   "3"         gray                       tactile_paving_tile01_yellow
  * tactile_paving_tile02   "3"         gray                       tactile_paving_tile02_2
+ * utility_pole（单形状）   "0"         utility_pole               utility_pole_ground
  * </pre>
- * 注：utility_pole 只有主贴图与粒子贴图两组资源，方块外观唯一，基础块已注册，无变种需求。
+ * 注：utility_pole 基础块使用纯柱身贴图 {@code utility_pole.png}；
+ * 带墙面底座外观的 {@code utility_pole-ground.png} 作为独立变种
+ * {@code utility_pole_ground} 注册，两者对称补充完整链路。
  * </p>
  *
  * @see BenchWoodVariant
  * @see BenchTexturedBlock
+ * @see UtilityPoleBlock
  * @see StatefulTextureProvider
  */
 public final class TextureVariantRegistry {
@@ -79,6 +83,8 @@ public final class TextureVariantRegistry {
     private static final String NOTICE_BOARD_01_VAR = "2";
     /** 盲道系列纹理变量名。 */
     private static final String TACTILE_PAVING_VAR = "3";
+    /** 电线杆主模型纹理变量名。 */
+    private static final String UTILITY_POLE_VAR = "0";
     /** 所有模型共有的粒子纹理变量名。 */
     private static final String PARTICLE_VAR = "particle";
 
@@ -259,6 +265,25 @@ public final class TextureVariantRegistry {
     }
 
     /**
+     * 为电线杆带底座变种生成纹理覆盖映射。
+     * <p>
+     * 将主模型纹理变量 {@code "0"} 覆盖为独立的外观贴图
+     * {@code utility_pole-ground.png}（含地面底座设计的第二套电线杆外观），
+     * 粒子变量同步覆盖保持取色一致；基础块 {@code utility_pole} 使用
+     * 无底座贴图 {@code utility_pole.png}，两者构成两个独立方块变种。
+     * </p>
+     *
+     * @return 纹理变量名（不带 # 前缀）到贴图路径的覆盖映射
+     */
+    public static Map<String, String> utilityPoleGroundOverrides() {
+        String mainTex = texturePath("utility_pole-ground");
+        Map<String, String> overrides = new HashMap<>(2);
+        overrides.put(UTILITY_POLE_VAR, mainTex);
+        overrides.put(PARTICLE_VAR, mainTex);
+        return overrides;
+    }
+
+    /**
      * 批量注册所有目标系列的变种方块。
      * <p>
      * 注册范围：
@@ -269,6 +294,8 @@ public final class TextureVariantRegistry {
      *       bus_stop_pole01、bus_stop_pole02</li>
      *   <li>告示板01：notice_board_01_1、notice_board_01_2</li>
      *   <li>盲道：tactile_paving_tile01_yellow、tactile_paving_tile02_2</li>
+     *   <li>电线杆：utility_pole_ground（带底座外观变种，复用 {@link UtilityPoleBlock}，
+     *       基础块 utility_pole 仍由 {@code UtilityPoleBlock} 单独注册）</li>
      * </ul>
      * 每个变种注册独立方块与对应 BlockItem。
      * </p>
@@ -313,6 +340,10 @@ public final class TextureVariantRegistry {
                 registerVariant("tactile_paving_tile01_yellow", new TactilePavingBlock(VARIANT_SETTINGS, tactilePaving01YellowOverrides())));
         registered.put("tactile_paving_tile02_2",
                 registerVariant("tactile_paving_tile02_2", new TactilePavingBlock(VARIANT_SETTINGS, tactilePaving02Overrides())));
+
+        // ------ 电线杆带底座变种 ------
+        registered.put("utility_pole_ground",
+                registerVariant("utility_pole_ground", new UtilityPoleBlock(VARIANT_SETTINGS, utilityPoleGroundOverrides())));
 
         return Collections.unmodifiableMap(registered);
     }

@@ -136,7 +136,8 @@ public final class ModelPluginRegistry {
      * <p>
      * 模型 ID 格式：{@code namespace:block/block_name} 或 {@code namespace:item/item_name}。
      * 对 multipart 变体（如 {@code block/bench02-left}）需剥离 {@code -变体} 后缀回退到基础方块，
-     * 使连接/头部变体模型同样能获得旋转、偏移等变换装饰器。
+     * 对未精确注册的变种名（如 {@code _} 分隔的木材变体模型）逐段剥离 {@code _变种名} 分段回退，
+     * 使连接/头部变体与变种模型同样能获得旋转、偏移等变换装饰器。
      * </p>
      *
      * @param modelId 模型标识符
@@ -151,13 +152,34 @@ public final class ModelPluginRegistry {
                 return block;
             }
             // multipart 变体模型命名形如 bench02-left/bench02-right/bench02-long/monitor01-front，
-            // 从右向左逐段剥离 -后缀 再尝试精确匹配注册表
-            int separator = blockPath.lastIndexOf('-');
-            if (separator <= 0) {
+            // 变种模型命名形如 bus_stop_pole01、bench01_acacia（_ 分隔的木材/序号/公交站系列）。
+            // 从右向左逐段剥离最外层的装饰后缀（- 连接形状或 _ 变种名分段），
+            // 再尝试精确匹配注册表，直到无可剥离分段为止。
+            blockPath = stripRightmostSegment(blockPath);
+            if (blockPath == null) {
                 return null;
             }
-            blockPath = blockPath.substring(0, separator);
         }
+    }
+
+    /**
+     * 从右向左剥离路径最外层的装饰分段。
+     * <p>
+     * 形状后缀 {@code -left/-right/-long} 与变种名分段 {@code _acacia/_01} 都可能出现在末端，
+     * 取两者中更靠右的分隔符（即最外层分段）剥除；两者都不存在时返回 {@code null} 表示无可剥离。
+     * </p>
+     *
+     * @param path 方块路径（不含 block/ 前缀）
+     * @return 剥除最外层分段后的前缀；无可剥离分段时返回 {@code null}
+     */
+    private static String stripRightmostSegment(String path) {
+        int dashIndex = path.lastIndexOf('-');
+        int underscoreIndex = path.lastIndexOf('_');
+        int separatorIndex = Math.max(dashIndex, underscoreIndex);
+        if (separatorIndex <= 0) {
+            return null;
+        }
+        return path.substring(0, separatorIndex);
     }
 
     /**

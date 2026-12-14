@@ -9,7 +9,7 @@
 |------|------|
 | **文档名称** | 项目交接提示词（架构与约定速查） |
 | **编写时间** | 2026-10-31 |
-| **最近修订** | 2026-12-13 |
+| **最近修订** | 2026-12-14 |
 | **作者** | Alioces &lt;1832321966@qq.com&gt; |
 | **审核人** | Alioces |
 | **文档状态** | 已审核，与现有方块/客户端代码同步 |
@@ -24,6 +24,7 @@
 | v1.3 | 2026-12-04 | Alioces | 街道设施性能优化：接口图 Offset 返回类型修正为 `float[]`；`Offset.getOffset` 零分配（默认 `ZERO_OFFSET` + 朝向查找表）；`StreetBlock` FACING_SHAPE_CACHE 形状缓存与 `buildFacingOffsetTable`；`EmergencyTelephoneBoothBlock` outline/collision 缓存消除掉刻 |
 | v1.4 | 2026-12-08 | Alioces | 文字渲染热路径性能优化（像素级不变）：`TextBlockRenderer` 按 BlockState 缓存装饰器链（`chainCache` computeIfAbsent，免每帧链重建）并改用 `getLineCount()` 判空；`TextDecorator` 新增套字体 / 发光排版 LRU 缓存（各 128 条）与静态旋转四元数 `FACE_OUTSIDE_ROTATION` |
 | v1.5 | 2026-12-13 | Alioces | 普通方块物品模型五档统一展示：`ItemDisplayScaleProvider` 从仅补 `display.gui` 缩放升级为按官方 block/block.json 五档基准生成完整 display（gui/ground/fixed/thirdperson/firstperson）；新增 `ModelBounds`（最大跨度+几何中心）、`computeCenterFix` 中心修正与 `writeUnifiedItemModel`；统一缩放 `min(1, 16/最大跨度)` 解决大模型遮挡视野，路标类特化逻辑保持不变 |
+| v1.6 | 2026-12-14 | Alioces | 纹理变种批量注册（同几何·异贴图）与样式接管修复：`TextureVariantRegistry.registerAll()` 批量注册 14 个独立变种方块（bench03/04 序号、公交站×5、告示板01×2、盲道×2、`utility_pole_ground`），复用基础方块类 + 静态纹理覆盖构造函数；纹理变量常量与基础模型 JSON 一一对应、覆盖映射单点定义供注册与模型解析同源复用；`BenchVariantModelResolver` 代码构造空 elements 父继承子模型（parent 继承几何、自有 textureMap 承载覆盖）；§7.10 `resolveBlock` 升级 `stripRightmostSegment()` 双分隔符（`-`/`_`）逐段回退，连接变体与变种名分段统一命中；`ItemDisplayScaleProvider.resolveInheritedBaseModelPath` 双模式父模型回退（先剥尾部数字段适配公交站拼接命名，再剥 `_` 分段适配序号命名）+ 标准方块基准优雅降级，杜绝「仅 parent 无 display」残缺状态 |
 
 ---
 
@@ -635,13 +636,16 @@ public class MyBlock extends CustomBlock
 // ✅ 当前方案：initRenderers() 直接调用 BlockEntityRendererRegistry.register("text", TextBlockRenderer::new)
 ```
 
-### 7.10 multipart 变体模型标识解析 🆕（2026-12-02 修复要点）
+### 7.10 变体/变种模型标识解析 🆕（2026-12-02 修复要点，2026-12-14 升级）
 
 **陷阱**：blockstate 用 multipart 选择连接变体模型（如 `block/bench02-left`），
+或变种方块经由代码构造子模型（如 `block/bus_stop_pole01`、`block/bench03_2`），
 但 `ModelPluginRegistry.resolveBlock()` 若只做精确 `block/<方块名>` 匹配，会匹配失败，
-导致连接变体模型不应用旋转装饰器（表现为"连接触发了但朝向不转"）。
+导致连接变体/变种模型不应用旋转装饰器（表现为"连接触发了但朝向不转"或"变种样式未被接管"）。
 
-**修复方案**：从右向左逐段剥离 `-` 后缀做回退匹配：
+**修复方案**：从右向左逐段剥离最外层分段做回退匹配。
+`stripRightmostSegment()` 同时支持 `-` 形状后缀（`-left/-right/-long`）与 `_` 变种名分段
+（`_2/_acacia/_01`），取两者中更靠右的分隔符剥除，直到命中已注册方块或无可剥离段：
 
 ```java
 static Block resolveBlock(Identifier modelId) {
@@ -650,10 +654,18 @@ static Block resolveBlock(Identifier modelId) {
     while (true) {
         Block block = lookupBlock(modelId.getNamespace(), blockPath);
         if (block != null) return block;
-        int separator = blockPath.lastIndexOf('-');
-        if (separator <= 0) return null;
-        blockPath = blockPath.substring(0, separator);
+        blockPath = stripRightmostSegment(blockPath);
+        if (blockPath == null) return null;
     }
+}
+
+// 同时支持 - 形状后缀与 _ 变种名分段的最外层剥离
+private static String stripRightmostSegment(String path) {
+    int dashIndex = path.lastIndexOf('-');
+    int underscoreIndex = path.lastIndexOf('_');
+    int separatorIndex = Math.max(dashIndex, underscoreIndex);
+    if (separatorIndex <= 0) return null;
+    return path.substring(0, separatorIndex);
 }
 
 private static Block lookupBlock(String namespace, String blockPath) {
@@ -664,13 +676,57 @@ private static Block lookupBlock(String namespace, String blockPath) {
 }
 ```
 
-**推论**：所有已注册方块 ID 均不含连字符，此回退策略不会误截断真实方块 ID。
-设计新方块 ID 时**不要使用连字符**，否则会与变体模型解析产生歧义。
+**推论**：
+- 所有已注册方块 ID 均不含连字符，且基础名不含变种名后续数字段，此回退策略不会误截断真实方块 ID。
+  设计新方块 ID 时**不要使用连字符**，变种交集命名也要避免与基础块 ID 混淆。
+- 已注册变种（如 `bus_stop_roof02`、`bench03_2`）会被**精确匹配首先命中**，回退仅覆盖
+  multipart 形状变体（`-left/-right/-long`）与解析链中可能串过的未注册中间段；
+  物品模型包围盒回退则另走 `ItemDisplayScaleProvider.resolveInheritedBaseModelPath()`
+  「先剥尾部数字段再剥 `_` 分段」双模式（见 §7.11），两条回退链各自覆盖不同的命名模式。
 
 **配套约定（blockstate left/right 映射）**：对 `LineConnectable` 方块，
 `left=true → <base>-right` 模型、`right=true → <base>-left` 模型。
 该映射与直觉相反是因为模型几何以 NORTH 朝向的 X 轴正负定义左右扶手，
 而 blockstate 的 `left`/`right` 是面向玩家语义，multipart 选择时需交换。
+
+### 7.11 纹理变种批量注册（同几何·异贴图）🆕（2026-12-14）
+
+**目标**：同几何、仅贴图不同的系列（bench03/04 序号、公交站、告示板01、盲道、电线杆带底座）
+批量注册为**独立方块**，且**不复制任何几何 JSON**——以「代码构造子模型 + 父继承」替代。
+
+**三件套分工（服务端注册 / 客户端模型拦截 / 数据生成各司其职，互不耦合）：**
+
+1. **服务端 `TextureVariantRegistry`（静态工具类 + `registerAll()` 范式，仿 `BenchWoodVariant`）**
+   - 每个变种注册独立方块 + `BlockItem`，复用对应基础方块类 + 静态纹理覆盖构造函数
+     （实现 `StatefulTextureProvider`，用 `TextureOverrideSupport.staticHandler(overrides)`
+     一键补全 `#` 前缀并包装为不可变映射）。
+   - 每种变种的纹理变量**从基础模型 JSON 逐一确认**（如 bench03=`"0"`、bus_stop_roof=`"1"`、
+     电线杆=`"0"`），覆盖映射**单点定义**，方块注册与模型解析两处复用，
+     保证「方块看到的贴图」与「模型渲染的贴图」**同源**——改注册即改渲染，不会出现紫黑方块。
+   - 命名约定 `{基础名}{分隔符}{变种名}{形状后缀}`：木材/序号等系列用 `_` 分隔，
+     公交站系列分隔符为空串（直接与基础名拼接，如 `bus_stop_pole01`、`utility_pole_ground`）。
+
+2. **客户端 `BenchVariantModelResolver`（模型加载拦截）+ `TextureOverrideModelLoader`**
+   - `Series` 枚举声明每条系列（基础名、分隔符、变种名清单、形状集、覆盖工厂），
+     `buildVariants()` 展开 `Series × 变种 × Shape` 生成「变体模型 ID → 父模型 + 覆盖映射」。
+   - 通过 Fabric `ModelResolver` 拦截变体模型 ID，返回代码构造的空 `elements`
+     `JsonUnbakedModel`——`parent` 指针继承基础模型几何、自有 `textureMap` 承载覆盖，
+     与 vanilla JSON parent 机制完全等价，**几何零重复**。
+   - `TextureOverrideModelLoader.modifyModelOnLoad` 把 handler 的 defaultState 覆盖映射写入
+     `JsonUnbakedModel.textureMap`（Access Widener 放开字段，替代反射；
+     Yarn 字段名反射在 remap 后必失败）。
+
+3. **数据生成 `ItemDisplayScaleProvider`（物品五档 display 统一输出）**
+   - 变种物品模型由 CustomBlockModelProvider 基础生成 + 本 provider 补齐 display，
+     对代码构造子模型按父基础模型回退：`resolveInheritedBaseModelPath()` **双模式逐层回退**
+     （先剥尾部数字段适配 `bus_stop_roof02` 拼接命名，再剥 `_` 分段适配 `bench03_2` 序号命名）。
+   - **优雅降级**：父模型也无 `elements` 时回退标准方块基准（16 单位、中心 8,8,8），
+     保证每个物品模型都具备完整五档 display，杜绝「仅 parent 无 display」残缺状态。
+
+**常见问题定位顺序**：紫黑方块 → 查覆盖映射是否在 `TextureVariantRegistry` 单点定义且与模型 JSON
+纹理变量一致；样式（旋转/偏移）未生效 → 查 `ModelPluginRegistry.resolveBlock()` 是否能从变体模型 ID
+回退到已注册变种方块；物品展示尺寸异常/无 display → 查 `ItemDisplayScaleProvider` 双模式回退与
+降级基准。
 
 ---
 
@@ -699,6 +755,9 @@ $env:JAVA_HOME="E:\Java-jdk\21"
 | `src/main/.../block/AbstractLineConnectingBlock.java` | 轴向连接实现地基类（`LineConnectingBlock` + `LineConnectable`） |
 | `src/main/.../block/ConnectingBlock.java` / `LineConnectingBlock.java` | 连接型方块纯标示类（`instanceof` 判断用） |
 | `src/main/.../block/street/` | 街道设施方块（`StreetBlock` 基类 + 长椅/公交站/井盖/盲道等） |
+| `src/main/.../block/street/TextureVariantRegistry.java` | 变种批量注册工具类：14 个独立变种方块 + BlockItem、纹理变量常量与覆盖映射单点定义（`registerAll()` + `*Overrides()` 工厂） |
+| `src/client/.../model/BenchVariantModelResolver.java` | 变体模型解析器：`Series`/`Shape` 枚举展开，代码构造空 `elements` 父继承子模型 |
+| `src/client/.../model/TextureOverrideModelLoader.java` | 贴图覆盖静态消费端：`modifyModelOnLoad` 将覆盖写入 `JsonUnbakedModel.textureMap`（Access Widener） |
 | `src/main/.../block/entity/` | 方块实体（`ChineseCoreBuildingEntities`、`CustomBlockEntity`、`TextBlockEntity`、`TextLine`） |
 | `src/main/.../network/` | 文字数据网络层（`TextBlockService`、`TextBlockPayload`） |
 | `src/main/.../util/PlacementBehavior.java` | 放置挂钩接口（util 包，非渲染能力） |
