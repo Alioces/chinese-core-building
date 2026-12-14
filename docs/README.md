@@ -26,6 +26,7 @@
 | v1.5 | 2026-12-13 | Alioces | 普通方块物品模型五档统一展示：`ItemDisplayScaleProvider` 按官方 block/block.json 五档基准自适应生成 display（gui/ground/fixed/thirdperson/firstperson），统一缩放 `min(1, 16/最大跨度)` 解决大模型遮挡视野，`computeCenterFix` 中心修正消除超界模型错位；文档索引同步 |
 | v1.6 | 2026-12-14 | Alioces | 新增「纹理变种批量注册（同几何·异贴图）」索引节：`TextureVariantRegistry` 批量注册独立变种方块、`BenchVariantModelResolver` 代码构造父继承子模型、`TextureOverrideModelLoader` 写入 textureMap、`resolveBlock` 双分隔符回退、`ItemDisplayScaleProvider` 双模式父模型回退与优雅降级，链接 apiWiki §4.5；文档索引同步 |
 | v1.7 | 2026-12-14 | Alioces | 新增「碰撞箱 / 选择箱（形状系统）」索引节：`ShapeProvider`/`ShapeDetail` 能力接口与 `ShapePreset`/`ShapeLod`/`ShapeResolver`/`BlockShape`/`PixelBox` 数据层说明、按状态缓存约定，以电话亭（ofModel + FULL 档位）与监控摄像头（HEAD 预设）为案例，链接 apiWiki §3.13；文档索引同步 |
+| v1.8 | 2026-12-14 | Alioces | 形状系统索引节补充：街道设施统一接线基类 `ModelShapeStreetBlock`（继承 StreetBlock + ofModel + 全局状态缓存 + rotateY→translate，9 个街道方块一键算形）、`ShapeResolver` 变种模型回退（`parseFallbackParent`，与客户端父继承回退语义一致，修复系列变种无碰撞/不可选）、`src/main/generated` 经 build.gradle 纳入 main 资源目录（blockstate 进运行时 classpath）；编译说明补 runDatagen 配套约定；文档索引同步 |
 
 ---
 
@@ -113,11 +114,12 @@ src/
 |------|------|------|
 | `ShapeProvider`（能力接口） | 提供当前状态默认姿态几何（`getShape` 返回 `BlockShape`）；静态工厂 `ofPreset`（包装预设）/ `ofModel`（模型自动解析） | 电话亭 `ShapeProvider.ofModel()` |
 | `ShapeDetail`（能力接口） | 独立声明碰撞 / 选择腔 LOD 档位（默认碰撞 SIMPLE、选择 FULL） | 电话亭 `getCollisionLod()` 覆写为 `FULL` |
+| `ModelShapeStreetBlock`（统一接线基类） | 继承 `StreetBlock` + `ShapeProvider`/`ShapeDetail`：内置 `MODEL_SHAPE = ofModel()`、全局 `OUTLINE/COLLISION_SHAPE_CACHE` 与 `toFacingShape`（先 `rotateY` 再按 `getOffset` 平移，与渲染期 Rotation→Offset 顺序一致）；继承即一键算形 | 9 个街道方块（配电箱3、马路牙子、缴费二维码牌、路灯杆、公交站牌、告示板系列、顶棚、顶棚支架、侧栏公告牌）；不经过 StreetBlock 链的 `BusStopPoleBlock` 按同范式独立接线 |
 | `ShapePreset`（数据层） | 11 个语义预设（`AIR`/`FULL_BLOCK`/`SLAB_BOTTOM`/`SLAB_TOP`/`TRAPDOOR_*`/`HEAD`/`WALL`/`FENCE`/`POST` 等），缓存不可变 `BlockShape` | 监控摄像头 `ShapePreset.HEAD.toVoxelShape()` |
 | `ShapeLod`（数据层） | 三档精度：`FULL` 全频段 / `SIMPLE` 连通合并（≤4 盒）/ `BASE` 整体外接盒 | 碰撞箱默认 SIMPLE、中空结构用 FULL |
-| `ShapeResolver`（数据层） | 从 blockstate/模型 JSON 自动解析几何，按状态缓存（`ofModel()` 底层委托） | 电话亭模型自动取形 |
+| `ShapeResolver`（数据层） | 从 blockstate/模型 JSON 自动解析几何，按状态缓存（`ofModel()` 底层委托）；**缺模型文件时 `parseFallbackParent` 变种回退**（剥形状后缀 + 逐段前缀命中基础模型，与客户端父继承回退语义一致，修复系列变种无碰撞/不可选） | 电话亭模型自动取形；公交站/告示板系列变种兜底 |
 | `BlockShape` / `PixelBox`（数据层） | 不可变盒集容器 + `rotateX/Y/Z`/`translate` 链式变换 + 预构建 `VoxelShape` 缓存；像素坐标系轴对齐盒 | 电话亭 `rotateY().translate().toVoxelShape()` |
-| 按状态缓存约定 | `ShapeResolver` 首查缓存；方块 `getOutlineShape`/`getCollisionShape` 建议按 BlockState 缓存最终结果 | `StreetBlock.FACING_SHAPE_CACHE`、电话亭 `OUTLINE/COLLISION_SHAPE_CACHE` |
+| 按状态缓存约定 | `ShapeResolver` 首查缓存；继承 `ModelShapeStreetBlock` 已内置全局状态缓存（`BlockState` 含方块引用、跨方块安全），其余方块建议按 BlockState 缓存最终结果 | `StreetBlock.FACING_SHAPE_CACHE`、电话亭 `OUTLINE/COLLISION_SHAPE_CACHE`、`ModelShapeStreetBlock` 全局缓存 |
 
 ## 编译
 
@@ -128,3 +130,8 @@ $env:JAVA_HOME="E:\Java-jdk\21"
 
 > Loom 1.17-SNAPSHOT 需要 **JDK 21+** 运行 Gradle（本机系统默认 Java 17 不满足，
 > 实测使用 IntelliJ JBR 25 运行 Gradle/datagen 成功），但编译目标为 Java 17。
+>
+> 数据生成：`./gradlew runDatagen` 输出至 `src/main/generated`，该目录必须由
+> `build.gradle` 的 `sourceSets.main.resources.srcDirs` 显式纳入 main 资源集，
+> 否则生成的 blockstate 进不了运行时 classpath，会导致系列变种方块无碰撞箱 / 无法选中
+> （详见 [HANDOVER_PROMPT.md §7.12](HANDOVER_PROMPT.md#712-形状变种回退与资源目录陷阱-2026-12-14)）。

@@ -12,7 +12,7 @@
 | **最近修订** | 2026-12-14 |
 | **作者** | Alioces &lt;1832321966@qq.com&gt; |
 | **审核人** | Alioces |
-| **文档状态** | 已审核，接口层次与当前代码一致；§2/§3 已补充碰撞箱/选择箱形状能力接口（`ShapeProvider`、`ShapeDetail`）与数据层描述 |
+| **文档状态** | 已审核，接口层次与当前代码一致；§2/§3 已补充碰撞箱/选择箱形状能力接口（`ShapeProvider`、`ShapeDetail`）、统一接线基类 `ModelShapeStreetBlock` 与 `ShapeResolver` 变种模型回退 |
 
 **修订记录**
 
@@ -26,6 +26,7 @@
 | v1.5 | 2026-12-13 | Alioces | 物品模型统一数据生成状态升级：`ItemDisplayScaleProvider` 由仅补 `display.gui` 缩放扩展为按官方 block/block.json 五档基准生成完整 display（gui/ground/fixed/thirdperson/firstperson），新增 `ModelBounds` 几何中心统计与 `computeCenterFix` 中心平移修正，统一缩放 `min(1, 16/最大跨度)` 约束超界模型；路标类特化生成逻辑不变 |
 | v1.6 | 2026-12-14 | Alioces | 新增 §4.5 变种批量注册与代码构造子模型（纹理变种）专项讲解：`TextureVariantRegistry`（静态工具类 + registerAll 范式，14 个独立变种方块）、`BenchVariantModelResolver`（Series/Shape 枚举 + 空 elements 父继承子模型）、`TextureOverrideModelLoader`（Access Widener 写入 textureMap）、`ModelPluginRegistry.resolveBlock`（`stripRightmostSegment` 双分隔符逐段回退）、`ItemDisplayScaleProvider`（双模式父模型回退 + 标准基准优雅降级）；命名约定、纹理变量映射、同源覆盖语义全覆盖 |
 | v1.7 | 2026-12-14 | Alioces | 新增 §3.13 形状系统（碰撞/选择箱）完整章节：`ShapeProvider`/`ShapeDetail` 能力接口（§3.13.1 / §3.13.2 接口说明、层级图）与 `util/shape` 数据层（`PixelBox`/`BlockShape`/`ShapePreset`/`ShapeLod`/`ShapeResolver` + 旋转/平移链式变换）；以 `EmergencyTelephoneBoothBlock`（§3.13.3 ofModel 解析 + 显式覆盖碰撞档位 + 按 BlockState 缓存）与 `Monitor01Block`（§3.13.4 ShapePreset.HEAD 预设接入）为实例；§2 接口层次图与典型组合表同步收录形状接口 |
+| v1.8 | 2026-12-14 | Alioces | §3.13 新增 §3.13.6/§3.13.7：统一接线基类 `ModelShapeStreetBlock`（继承 `StreetBlock` + `ShapeProvider`/`ShapeDetail`，内置 `MODEL_SHAPE = ofModel()`、全局 `OUTLINE/COLLISION_SHAPE_CACHE` 与 `rotateY → translate` 变换，9 个街道方块继承即一键算形，消除 8 份重复样板；另 `BusStopPoleBlock` 脱离 StreetBlock 链独立接线，复用同范式并移除 `ShapePreset.POST`）与 `ShapeResolver` 变种模型回退（`parseFallbackParent`：先按 `SHAPE_SUFFIXES` 剥 `-left/-right/-long` 形状后缀、再从长到短截前缀命中「首个存在的基础模型」，与客户端 `BenchVariantModelResolver` 父继承回退语义一致；`modelFileExists` + `knownModelIds` 缓存命中避免重复无效 IO）；§3.13.5 缓存约定表补充 `ModelShapeStreetBlock` 全局状态缓存行；§2 模型自动解析行同步补充基类指向；§4.5 变种章节补充形状回退交叉引用 |
 
 ---
 
@@ -281,7 +282,7 @@ classDiagram
 | 轴向（左右）连接方块（长椅/公交站柱） | `LineConnectable`（继承 `Directional`）+ `Layered`，服务端继承 `AbstractLineConnectingBlock`，blockstate 配 multipart 变体模型 |
 | 四方向连接方块（栅栏类） | `Connectable`（继承 `PlacementBehavior`），服务端继承 `AbstractConnectingBlock`，blockstate 配 multipart 变体模型 |
 | 碰撞/选择箱按预设取形 | 实现 `ShapeProvider`（`ofPreset` 静态工厂）或直接调用 `ShapePreset` 的 `toVoxelShape()`（如 `Monitor01Block` 共用 `ShapePreset.HEAD`） |
-| 碰撞/选择箱按模型自动解析 | 实现 `ShapeProvider`（`ofModel()` 静态工厂，走 `ShapeResolver` 从 blockstate/模型 JSON 聚合几何） |
+| 碰撞/选择箱按模型自动解析 | 实现 `ShapeProvider`（`ofModel()` 静态工厂，走 `ShapeResolver` 从 blockstate/模型 JSON 聚合几何）；街道设施方块可直接继承 `ModelShapeStreetBlock` 一键接入（见 §3.13.6） |
 | 碰撞/选择箱独立精度分级 | 同时实现 `ShapeProvider` + `ShapeDetail`（分别覆写 `getCollisionLod` / `getOutlineLod`，如 `EmergencyTelephoneBoothBlock` 将碰撞档位置为 `FULL` 保留中空结构） |
 
 ---
@@ -674,6 +675,8 @@ BlockState updateConnection(BlockState state, WorldAccess world, BlockPos pos);
 > 一套独立的方块取形体系，与渲染管线解耦：**谁需要谁实现，谁实现谁接线**。
 > 形状几何完全由方块自身在 `getCollisionShape` / `getOutlineShape` 中接线，
 > 不参与任何自动分派或全局注册。
+> 街道设施方块可继承统一接线基类 `ModelShapeStreetBlock`（§3.13.6）一键接入模型自动算形，
+> 形系统对系列变种（无独立模型 JSON）通过 `ShapeResolver` 父模型回退兜底（§3.13.7）。
 
 包含两个能力接口与一个数据层：
 
@@ -842,6 +845,79 @@ public class Monitor01Block extends StreetBlock {
 | `ShapeProvider.ofPreset()` | 同左，状态查询零分配 |
 | `ShapeResolver.resolve()` | 按 BlockState 缓存解析结果（`computeIfAbsent`），首查过后共享 |
 | 方块自身 `getOutlineShape` / `getCollisionShape` | 建议按 BlockState 缓存派生结果（参考 `StreetBlock.FACING_SHAPE_CACHE` 与上述 `SHAPE_CACHE`），避免热路径每查询重建 `VoxelShape` |
+| `ModelShapeStreetBlock` 统一基类 | 全局 `OUTLINE/COLLISION_SHAPE_CACHE`（`ConcurrentHashMap`）缓存全部子类的「旋转 + 偏移」最终体素形状——`BlockState` 内含方块引用，不同方块不同状态天然隔离，全局共享缓存安全，子类无需再自建缓存（见 §3.13.6） |
+
+### 3.13.6 统一接线基类：ModelShapeStreetBlock
+
+为消除多份重复的形状接线样板，街道设施方块新增抽象基类
+[`ModelShapeStreetBlock`](block/street/ModelShapeStreetBlock.java)（继承 `StreetBlock` 并实现
+`ShapeProvider` + `ShapeDetail`），子类**继承即完成全部算形接线**，无需再手写任何形状方法：
+
+```java
+public abstract class ModelShapeStreetBlock extends StreetBlock implements ShapeProvider, ShapeDetail {
+
+    /** 模型自动解析形状提供者：从 blockstate / 模型 JSON 解析当前状态的默认姿态几何。 */
+    private static final ShapeProvider MODEL_SHAPE = ShapeProvider.ofModel();
+
+    /** 全局选择框 / 碰撞箱缓存：以方块状态为键，缓存旋转 + 偏移后的最终体素形状。 */
+    private static final Map<BlockState, VoxelShape> OUTLINE_SHAPE_CACHE = new ConcurrentHashMap<>();
+    private static final Map<BlockState, VoxelShape> COLLISION_SHAPE_CACHE = new ConcurrentHashMap<>();
+
+    @Override
+    public BlockShape getShape(BlockState state) { return MODEL_SHAPE.getShape(state); }
+
+    @Override
+    public VoxelShape getOutlineShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
+        return OUTLINE_SHAPE_CACHE.computeIfAbsent(state,
+                key -> toFacingShape(getOutlineLod().apply(getShape(key)), key));  // 选择框 FULL
+    }
+
+    @Override
+    public VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
+        return COLLISION_SHAPE_CACHE.computeIfAbsent(state,
+                key -> toFacingShape(getCollisionLod().apply(getShape(key)), key));  // 碰撞箱默认 SIMPLE
+    }
+
+    /** 默认姿态按朝向旋转并叠加渲染偏移（getOffset 格 → 16 像素/格）后转体素，与渲染变换顺序严格一致。 */
+    protected VoxelShape toFacingShape(BlockShape shape, BlockState state) {
+        float[] offset = getOffset(state);
+        return shape.rotateY(Math.toDegrees(getRotationAngle(state)))
+                .translate(offset[0] * 16.0, offset[1] * 16.0, offset[2] * 16.0)
+                .toVoxelShape();
+    }
+}
+```
+
+**已接入方块（9 个，覆盖用户指定的所有街道目标方块）**：
+`ElectricalBoxBlock`（配电箱3）、`CurbBlock`（马路牙子）、`ParkingFeeQrCodeBlock`（停车缴费二维码牌）、
+`StreetLampPoleBlock`（路灯杆）、`BusStopSignBlock`（公交站牌）、`BusStopNoticeBoardBlock` / `NoticeBoardBlock`
+（告示板系列）、`BusStopRoofBlock`（顶棚）、`BusStopRoofBracketBlock`（顶棚支架系列）。
+子类按需覆写 `getOffset`（如路灯杆、顶棚、支架的朝向偏移）与 `getCollisionLod()`（如中空结构保留 `FULL`）。
+
+**不经过 `StreetBlock` 的独立接线**：连接链基类 `AbstractLineConnectingBlock` 的
+`BusStopPoleBlock`（公交站柱）不走上述基类，单独实现 `ShapeProvider` + `ShapeDetail` 并复用同一范式
+（`MODEL_SHAPE = ShapeProvider.ofModel()` + 全局 `OUTLINE/COLLISION_SHAPE_CACHE`），
+`toFacingShape` 仅按朝向旋转（无偏移），并移除原 `ShapePreset.POST` 硬编码。
+
+### 3.13.7 变种模型缺失的父模型回退（ShapeResolver）
+
+系列变种方块（如 `bus_stop_roof02`、`notice_board_01_1`）不落盘独立模型 JSON，客户端
+`BenchVariantModelResolver`（§4.5）运行时动态构造「空 `elements` + parent 指向基础模型」的继承模型。
+服务端 `ShapeResolver` 解析到此类变种的 blockstate 时模型文件同样缺失，若直接返回空形状会导致
+**变种无碰撞箱 / 无法选中**。`ShapeResolver` 现以与客户端一致的语义回退：先剥离几何形状后缀
+（`SHAPE_SUFFIXES`：`-left` / `-right` / `-long`），再从长到短截取前缀、以「首个存在的模型文件」
+作为基础模型递归解析（`parseFallbackParent`）——该前缀恰好是变种名剥除变种号后的基础名。
+
+| 回退实现 | 说明 |
+|----------|------|
+| `parseFallbackParent(Identifier)` | 缺模型文件时执行：剥形状后缀 → 逐前缀探测存在的基础模型 → 递归 `parseModelFile` 继承几何；前缀过短（不足 `block/` 目录段）即放弃 |
+| `modelFileExists(Identifier)` | 模型文件存在性探测，命中结果写入 `knownModelIds`（`ConcurrentHashMap.newKeySet()`），避免回退路径重复无效 IO |
+| 示例解析链 | `block/bus_stop_pole01-left` 剥 `-left` 后逐前缀命中 `block/bus_stop_pole` → 父模型 `bus_stop_pole-left`；`block/notice_board_01_1` 逐前缀命中 `block/notice_board_01` |
+| 与客户端一致性 | 与 `BenchVariantModelResolver` 的「父继承 + 纹理覆盖」约定同源，几何完全继承自基础模型，碰撞 / 选择与渲染逐元素一致 |
+
+> **配套资源约定**：`src/main/generated`（`runDatagen` 输出的 blockstate）已由 `build.gradle`
+> 通过 `sourceSets.main.resources.srcDirs` 显式纳入资源目录，否则 blockstate 进不了运行时 classpath，
+> `ShapeResolver` 读不到 blockstate 同样会导致变种无碰撞 / 无法选择。
 
 ---
 
@@ -935,6 +1011,8 @@ bench03/04 序号、公交站系列、告示板01、盲道、电线杆带底座�
 - 从右向左逐段剥离最外层分段回退匹配：`stripRightmostSegment()` 同时支持 `-`
   形状后缀与 `_` 变种分段（取最右分隔符剥除），**精确匹配优先**，已注册变种零回归。
   保证旋转/偏移等样式装饰器对任意复合变种名均可命中方块。
+- **服务端形状回退**：`ShapeResolver` 缺模型 JSON 时按同一命名约定回退基础模型取形
+  （`parseFallbackParent`，见 §3.13.7）；两条回退链分别位于 client（装饰器）/ main（形状），互不耦合。
 
 **数据生成：`ItemDisplayScaleProvider`（物品五档 display 统一输出）**
 - 各变种物品模型由 CustomBlockModelProvider 基础生成 + 本 provider 补齐 display，
