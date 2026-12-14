@@ -12,7 +12,7 @@
 | **最近修订** | 2026-12-14 |
 | **作者** | Alioces &lt;1832321966@qq.com&gt; |
 | **审核人** | Alioces |
-| **文档状态** | 已审核，与现有方块/客户端代码同步 |
+| **文档状态** | 已审核，与现有方块/客户端代码同步；§4.1/§4.4/§6/§9 已补充碰撞箱/选择箱形状系统（`ShapeProvider`/`ShapeDetail`） |
 
 **修订记录**
 
@@ -25,6 +25,7 @@
 | v1.4 | 2026-12-08 | Alioces | 文字渲染热路径性能优化（像素级不变）：`TextBlockRenderer` 按 BlockState 缓存装饰器链（`chainCache` computeIfAbsent，免每帧链重建）并改用 `getLineCount()` 判空；`TextDecorator` 新增套字体 / 发光排版 LRU 缓存（各 128 条）与静态旋转四元数 `FACE_OUTSIDE_ROTATION` |
 | v1.5 | 2026-12-13 | Alioces | 普通方块物品模型五档统一展示：`ItemDisplayScaleProvider` 从仅补 `display.gui` 缩放升级为按官方 block/block.json 五档基准生成完整 display（gui/ground/fixed/thirdperson/firstperson）；新增 `ModelBounds`（最大跨度+几何中心）、`computeCenterFix` 中心修正与 `writeUnifiedItemModel`；统一缩放 `min(1, 16/最大跨度)` 解决大模型遮挡视野，路标类特化逻辑保持不变 |
 | v1.6 | 2026-12-14 | Alioces | 纹理变种批量注册（同几何·异贴图）与样式接管修复：`TextureVariantRegistry.registerAll()` 批量注册 14 个独立变种方块（bench03/04 序号、公交站×5、告示板01×2、盲道×2、`utility_pole_ground`），复用基础方块类 + 静态纹理覆盖构造函数；纹理变量常量与基础模型 JSON 一一对应、覆盖映射单点定义供注册与模型解析同源复用；`BenchVariantModelResolver` 代码构造空 elements 父继承子模型（parent 继承几何、自有 textureMap 承载覆盖）；§7.10 `resolveBlock` 升级 `stripRightmostSegment()` 双分隔符（`-`/`_`）逐段回退，连接变体与变种名分段统一命中；`ItemDisplayScaleProvider.resolveInheritedBaseModelPath` 双模式父模型回退（先剥尾部数字段适配公交站拼接命名，再剥 `_` 分段适配序号命名）+ 标准方块基准优雅降级，杜绝「仅 parent 无 display」残缺状态 |
+| v1.7 | 2026-12-14 | Alioces | 补充碰撞箱/选择箱形状系统：§4.1 接口层次图收录 `ShapeProvider`/`ShapeDetail`；§4.4 现有方块表新增 `EmergencyTelephoneBoothBlock`（ofModel 解析 + 碰撞档位 FULL + 按状态缓存）与 `Monitor01Block`（ShapePreset.HEAD 预设）条目；§6 新增方块流程补充形状接入三选一与按状态缓存步骤；§9 关键文件速查新增 `properties/shape/` 与 `util/shape/` 数据层条目 |
 
 ---
 
@@ -231,6 +232,16 @@ classDiagram
     class BlockInteraction {
         <<@FunctionalInterface>>
     }
+    class ShapeProvider {
+        <<interface, 形状系统>>
+        +getShape(BlockState) → BlockShape
+        +ofPreset(ShapePreset) / ofModel(): 静态工厂
+    }
+    class ShapeDetail {
+        <<interface, 形状系统>>
+        +getCollisionLod() → ShapeLod (默认 SIMPLE)
+        +getOutlineLod() → ShapeLod (默认 FULL)
+    }
 
     Block <|-- PlacementBehavior
     Block <|-- ModelBakeDecorator
@@ -239,6 +250,8 @@ classDiagram
     Block <|-- Interactive
     Block <|-- OffsetFunction
     Block <|-- BlockInteraction
+    Block <|-- ShapeProvider
+    Block <|-- ShapeDetail
 
     PlacementBehavior <|-- Rotatable
     Rotatable <|-- Directional
@@ -355,6 +368,8 @@ BlockEntityRenderer 管线通过 `createBlockEntityChain()` 获取完整装饰�
 | `WineCabinetBlock` | `Directional, SubModelProvider, StatefulTextureProvider, LightEmissive, AnimatableModel, Layered` | 全能力展示：动态贴图 + 发光 + 动画。子模型部分已废弃 ⚠️ |
 | `TestSignBlock` | `Directional, Layered, GuiInteractive, BlockEntityProvider, SignTextProvider` | 文字渲染 + GUI 交互（公共文字功能参考实现，`multi_line`） |
 | `StreetBlock` | `Directional, Layered, Offset` | 街道设施方块统一基类（朝向 + CUTOUT + 偏移）。内置面向缓存：`buildFacingOffsetTable` 静态偏移查找表工具 + 按 (ShapePreset, FACING) 缓存的 `FACING_SHAPE_CACHE` 旋转后形状，子类实现零分配偏移 + 零重复形状重建 |
+| `EmergencyTelephoneBoothBlock` | 继承 `StreetBlock` + `ShapeProvider, ShapeDetail` | 应急电话亭：`ShapeProvider.ofModel()` 从 blockstate/模型 JSON 自动解析几何；`getCollisionLod()` 显式覆盖为 `FULL` 保留中空结构（默认 SIMPLE 会抹平门洞镂空）；按 BlockState 缓存 outline/collision 最终体素形状（`OUTLINE_SHAPE_CACHE` / `COLLISION_SHAPE_CACHE`），Y 轴 +6 像素抬升与渲染偏移一致 |
+| `Monitor01Block` | 继承 `StreetBlock` | 监控摄像头：直接以 `ShapePreset.HEAD.toVoxelShape()` 作为碰撞/选择箱（头颅关于 Y 轴对称，各朝向共用），"选得到即碰得到"最轻量接线 |
 | `BenchBlock` | 继承 `AbstractLineConnectingBlock` + `Layered` | 轴向左右连接长椅。`bench01`/`bench02`/`bench03` 三个 ID 共享本类，模型变体经 blockstate multipart 选择。blockstate 映射约定：`left=true → *-right`、`right=true → *-left`（几何左右与玩家语义互换，详见 §7.10） |
 | `BusStopPoleBlock` | 继承 `AbstractLineConnectingBlock` + `Layered` | 公交站柱：左右轴向动态连接，blockstate 沿用同一 left/right 映射约定 |
 | `Bench04Block` | 继承 `StreetBlock` | 独立长椅（无连接能力），对应 `bench04` |
@@ -542,6 +557,23 @@ Phase 4 (P3) MultiBlock
 
 5. 客户端 零代码改动——Layered 自动注册 RenderLayer，Directional 自动应用旋转，
    SubModelProvider 自动加载子模型
+```
+
+需要碰撞箱/选择箱时（**可选**，不写则采用方块默认整格箱）：
+
+```
+6. 形状接入三选一（形体系不自动分派，方块自行在形状方法中接线）:
+      a. 轻量预设：直接调用 ShapePreset 模板，
+           getOutlineShape / getCollisionShape 返回 ShapePreset.XXX.toVoxelShape()
+           （如 Monitor01Block 共用 ShapePreset.HEAD）
+      b. 语义声明：实现 ShapeProvider.ofPreset(ShapePreset)，
+           在 getShape(BlockState) 返回默认姿态几何，形状方法中按需旋转/平移
+      c. 模型自动解析：实现 ShapeProvider.ofModel()（ShapeResolver 从 blockstate/模型 JSON
+           聚合几何，与渲染一致）；结构关键程度高时同时实现 ShapeDetail
+           覆写 getCollisionLod()（默认 SIMPLE，中空结构如电话亭需 FULL）
+
+7. 形状按 BlockState 缓存（参考 EmergencyTelephoneBoothBlock 的 OUTLINE/COLLISION_SHAPE_CACHE、
+   StreetBlock 的 FACING_SHAPE_CACHE），避免热路径每查询重建 VoxelShape 造成掉刻
 ```
 
 ---
@@ -750,6 +782,8 @@ $env:JAVA_HOME="E:\Java-jdk\21"
 | `build.gradle` | Loom 17-SNAPSHOT + splitEnvironmentSourceSets + `fabricApi.configureDataGeneration` |
 | `src/main/.../CustomBlock.java` | 统一分派中枢：placement + interaction |
 | `src/main/.../properties/model/` | 所有模型能力接口（Rotatable、Directional、Axial、Connectable、LineConnectable、Offset、SubModelProvider、SignTextProvider...） |
+| `src/main/.../properties/shape/` | 形状能力接口（`ShapeProvider` 语义形状 + `ofPreset`/`ofModel` 静态工厂、`ShapeDetail` 碰撞/选择 LOD 档位配置） |
+| `src/main/.../util/shape/` | 形状数据层：`PixelBox`（像素轴对齐盒）、`BlockShape`（不可变盒集容器 + rotateX/Y/Z/translate 链式变换 + VoxelShape 缓存）、`ShapePreset`（11 个语义预设）、`ShapeLod`（FULL/SIMPLE/BASE 三档）、`ShapeResolver`（从 blockstate/模型 JSON 自动解析几何，按状态缓存） |
 | `src/main/.../properties/GuiInteractive.java` | GUI 交互接口（`multi_line`/`single_line`/`simple` 三种 GUI 类型常量） |
 | `src/main/.../block/AbstractConnectingBlock.java` | 四方向连接实现地基类（`ConnectingBlock` + `Connectable`） |
 | `src/main/.../block/AbstractLineConnectingBlock.java` | 轴向连接实现地基类（`LineConnectingBlock` + `LineConnectable`） |

@@ -1,6 +1,6 @@
 # 渲染管线技术方案与实施报告
 
-> 状态：反映当前代码实际实现 · 最近更新包含 2026-12-03 长椅端头贴图/物品模型修复记录、2026-12-04 街道块零分配优化记录、2026-12-08 文字渲染热路径缓存优化记录与 2026-12-13 普通方块物品模型五档统一展示记录、2026-12-14 变种批量注册与样式接管修复记录
+> 状态：反映当前代码实际实现 · 最近更新包含 2026-12-03 长椅端头贴图/物品模型修复记录、2026-12-04 街道块零分配优化记录、2026-12-08 文字渲染热路径缓存优化记录与 2026-12-13 普通方块物品模型五档统一展示记录、2026-12-14 变种批量注册与样式接管修复记录、2026-12-14 碰撞/选择箱形状系统补充记录
 
 ---
 
@@ -12,7 +12,7 @@
 | **最近修订** | 2026-12-14 |
 | **作者** | Alioces &lt;1832321966@qq.com&gt; |
 | **审核人** | Alioces |
-| **文档状态** | 已审核；§3 完成/待完成状态已与 2026-12-14 变种批量注册与样式接管同步；§7.6 关键设计决策已补充 2026-12-04 街道块零分配/形状缓存、2026-12-08 文字渲染热路径缓存、2026-12-13 五档统一展示、2026-12-14 纹理变种批量注册四决策 |
+| **文档状态** | 已审核；§3 完成/待完成状态已与 2026-12-14 变种批量注册与样式接管同步；§7.6 关键设计决策已补充 2026-12-04 街道块零分配/形状缓存、2026-12-08 文字渲染热路径缓存、2026-12-13 五档统一展示、2026-12-14 纹理变种批量注册与碰撞/选择箱形状系统共五决策 |
 
 **修订记录**
 
@@ -26,6 +26,7 @@
 | v1.5 | 2026-12-08 | Alioces | 文字渲染热路径缓存优化（像素级不变）：`TextBlockRenderer` 装饰器链按 BlockState 缓存 + 消除重复 `getLines()`；`TextDecorator` 套字体 / 发光排版结果 LRU 缓存；旋转四元数静态常量；阶段三新增 5.10 完成条目，§7.6 补充对应设计决策 |
 | v1.6 | 2026-12-13 | Alioces | 普通方块物品模型五档统一展示：`ItemDisplayScaleProvider` 升级为按官方 block/block.json 五档基准自适应生成 display（gui/ground/fixed/thirdperson/firstperson）；新增 `ModelBounds` 统计几何中心、`computeCenterFix` 中心修正、`createDisplayEntry` 与 `writeUnifiedItemModel`；统一缩放 `min(1, 16/最大跨度)` 解决大模型遮挡视野，平移修正消除超界模型错位；§3.1 修复补充条目同步，路标类特化逻辑保持不变 |
 | v1.7 | 2026-12-14 | Alioces | 变种批量注册与样式接管修复：`TextureVariantRegistry` 批量注册 14 个独立变种方块（bench03/04、公交站×5、告示板01×2、盲道×2、utility_pole_ground）+ `BenchVariantModelResolver` 代码构造空 elements 父继承子模型（Series/Shape 枚举单点声明）；`TextureOverrideModelLoader` 静态写入 textureMap（Access Widener）；`resolveBlock` 升级 `stripRightmostSegment()` 双分隔符（`-`/`_`）逐段回退；`ItemDisplayScaleProvider` 双模式父模型回退（先剥尾部数字段再剥 `_` 分段）+ 标准基准优雅降级；§3.1 新增 2026-12-14 修复补充条目 |
+| v1.8 | 2026-12-14 | Alioces | 补充碰撞/选择箱形状系统：§7.6 新增「形状系统（ShapeProvider/ShapeDetail）」设计决策（按块状态缓存、ofModel 自动解析与渲染一致性、碰撞 FULL 保留中空、与渲染期变换顺序一致），§5.9 完成条目同步补充形状接口；详细 API 见 apiWiki §3.13 |
 
 ---
 
@@ -393,7 +394,7 @@ public class TestLightBulbBlock extends CustomBlock
 |:----:|------|
 | 5.7 | 模型实例缓存（Caffeine 或 HashBiMap）→ 避免重复加载同一 Identifier 的 UnbakedModel |
 | 5.8 | Quad 缓存 → 静态路径方块缓存 `List<BakedQuad>`，跳过重复 bake 调用 |
-| 5.9 ✅ | 街道块形状/偏移缓存（2026-12-04 完成）→ `Offset.getOffset` 零分配（共享 `ZERO_OFFSET` + 朝向查找表）；`StreetBlock` 按 (ShapePreset, FACING) 缓存旋转后形状；`EmergencyTelephoneBoothBlock` 按 BlockState 缓存 outline/collision 形状 |
+| 5.9 ✅ | 街道块形状/偏移缓存（2026-12-04 完成，2026-12-14 补充接口说明）→ `Offset.getOffset` 零分配（共享 `ZERO_OFFSET` + 朝向查找表）；`StreetBlock` 按 (ShapePreset, FACING) 缓存旋转后形状；`EmergencyTelephoneBoothBlock` 按 BlockState 缓存 outline/collision 形状。配套能力接口 `ShapeProvider`（`getShape`/`ofPreset`/`ofModel` 静态工厂）+ `ShapeDetail`（碰撞/选择 LOD 档位）与 `util/shape` 数据层（`PixelBox`/`BlockShape`/`ShapePreset`/`ShapeLod`/`ShapeResolver`），碰撞/选择箱独立于渲染管线，详细 API 见 apiWiki §3.13 |
 | 5.10 ✅ | 文字渲染热路径缓存（2026-12-08 完成）→ `TextBlockRenderer` 按 BlockState 缓存装饰器链（`ConcurrentHashMap.computeIfAbsent`，消除每帧链重建 + 重复 `getLines()`）；`TextDecorator` 套字体 / 发光排版结果 LRU 缓存（各 128 条，消除每帧每行 `Text.copy()` 与 `wrapLines`）；旋转四元数静态常量 `FACE_OUTSIDE_ROTATION` |
 
 ### 阶段四：MultiBlock
@@ -553,6 +554,7 @@ public class OffsetBakedModel extends DecoratorBakedModel<OffsetDecorator> {
 | **装饰器链按 BlockState 缓存（2026-12-08）** | `TextBlockRenderer` 用 `Map<BlockState, Function> chainCache`（`ConcurrentHashMap.computeIfAbsent`）缓存装饰器链。链内容仅由方块状态确定（装饰器注册为静态实例），每帧每方块重建 ArrayList/遍历排序/lambda 包装是无意义开销；同状态方块只组装一次，且渲染入口改用 `getLineCount()` 判空、消除链内重复 `getLines()`。链内基础渲染函数改为 `renderTextFromContext` 方法引用，行为与逐帧重建完全一致 |
 | **套字体 / 发光排版结果 LRU 缓存（2026-12-08）** | `TextDecorator` 用同步 LRU 缓存（`LinkedHashMap` 访问序 + `removeEldestEntry`，上限 128 条）缓存两种跨帧稳定中间产物：`applyDefaultFont` 结果（免每帧每行 `Text.copy()` 分配）与发光行 `wrapLines(Integer.MAX_VALUE)` 排版结果（`OrderedText`，免每帧每行完整排版）。字体渲染器引用在生命周期内不变（字段化缓存），缓存输出与逐帧计算像素级一致 |
 | **旋转四元数静态常量（2026-12-08）** | 文字 180° 朝向修正统一复用 `FACE_OUTSIDE_ROTATION`（`Quaternionf.rotateY(PI)` 静态实例）。`MatrixStack.multiply` 只读入参，跨行复用安全，消除每行每帧 `new Quaternionf()` |
+| **形状系统（2026-12-14 补充）** | 碰撞/选择箱独立于渲染管线：`ShapeProvider`（`ofPreset`/`ofModel` 静态工厂）提供按状态默认姿态几何，`ShapeDetail` 独立声明碰撞/选择 LOD 档位（默认碰撞 SIMPLE、选择 FULL）。`ShapeResolver` 从 blockstate/模型 JSON 自动解析并与渲染模型天然一致；电话亭（`EmergencyTelephoneBoothBlock`）将碰撞档位置为 FULL 保留中空结构，最终形状按 BlockState 缓存（`OUTLINE/COLLISION_SHAPE_CACHE`），且转换顺序（`rotateY` 后 `translate`）与渲染期 `RotationBakedModel`/`OffsetDecorator` 严格一致。详见 apiWiki §3.13 |
 | **BlockEntityDecorator.getPriorityValue() 声明为抽象** | 避免与 BakedModelDecorator 的默认方法继承冲突，由实现类显式委托 |
 | **DecoratorBakedModel 泛型约束** | `D extends BakedModelDecorator<Void>`，确保类型安全 |
 | **渲染器注册机制（2026-10 修复）** | 原 `Renderers.Registry` 枚举 + 类字面量模式因 JLS §12.4.1（类字面量不触发初始化）导致工厂从未注册，已改为 `Renderers.initRenderers()` 直接调用 `BlockEntityRendererRegistry.register()` |

@@ -25,6 +25,7 @@
 | v1.4 | 2026-12-08 | Alioces | 文字渲染热路径优化（像素级不变）：`TextBlockRenderer` 装饰器链按 BlockState 缓存（`chainCache` computeIfAbsent，消除每帧链重建与重复 getLines）；`TextDecorator` 套字体 / 发光排版结果 LRU 缓存（各 128 条，消除每帧每行 `Text.copy()` 与 `wrapLines`）；旋转四元数静态常量 `FACE_OUTSIDE_ROTATION`；文档索引同步 |
 | v1.5 | 2026-12-13 | Alioces | 普通方块物品模型五档统一展示：`ItemDisplayScaleProvider` 按官方 block/block.json 五档基准自适应生成 display（gui/ground/fixed/thirdperson/firstperson），统一缩放 `min(1, 16/最大跨度)` 解决大模型遮挡视野，`computeCenterFix` 中心修正消除超界模型错位；文档索引同步 |
 | v1.6 | 2026-12-14 | Alioces | 新增「纹理变种批量注册（同几何·异贴图）」索引节：`TextureVariantRegistry` 批量注册独立变种方块、`BenchVariantModelResolver` 代码构造父继承子模型、`TextureOverrideModelLoader` 写入 textureMap、`resolveBlock` 双分隔符回退、`ItemDisplayScaleProvider` 双模式父模型回退与优雅降级，链接 apiWiki §4.5；文档索引同步 |
+| v1.7 | 2026-12-14 | Alioces | 新增「碰撞箱 / 选择箱（形状系统）」索引节：`ShapeProvider`/`ShapeDetail` 能力接口与 `ShapePreset`/`ShapeLod`/`ShapeResolver`/`BlockShape`/`PixelBox` 数据层说明、按状态缓存约定，以电话亭（ofModel + FULL 档位）与监控摄像头（HEAD 预设）为案例，链接 apiWiki §3.13；文档索引同步 |
 
 ---
 
@@ -101,6 +102,22 @@ src/
 | 静态消费端 | `TextureOverrideModelLoader` | `modifyModelOnLoad` 把覆盖写入 `JsonUnbakedModel.textureMap`（Access Widener 替代反射） |
 | 方块回退 | `ModelPluginRegistry.resolveBlock()` | `stripRightmostSegment()` 双分隔符（`-`/`_`）逐段回退，样式装饰器全命中 |
 | 物品 display | `ItemDisplayScaleProvider` | 双模式父模型回退（先剥尾部数字段、再剥 `_` 分段）+ 标准方块基准优雅降级 |
+
+## 碰撞箱 / 选择箱（形状系统）
+
+一套与渲染管线解耦的独立取形体系：**谁需要谁实现，谁实现谁接线**——
+形状几何完全由方块自身在 `getCollisionShape` / `getOutlineShape` 中接线，
+不参与自动分派。详见 [apiWiki.md §3.13](apiWiki.md#313-形状系统碰撞箱-选择箱)：
+
+| 能力 / 工具 | 说明 | 案例 |
+|------|------|------|
+| `ShapeProvider`（能力接口） | 提供当前状态默认姿态几何（`getShape` 返回 `BlockShape`）；静态工厂 `ofPreset`（包装预设）/ `ofModel`（模型自动解析） | 电话亭 `ShapeProvider.ofModel()` |
+| `ShapeDetail`（能力接口） | 独立声明碰撞 / 选择腔 LOD 档位（默认碰撞 SIMPLE、选择 FULL） | 电话亭 `getCollisionLod()` 覆写为 `FULL` |
+| `ShapePreset`（数据层） | 11 个语义预设（`AIR`/`FULL_BLOCK`/`SLAB_BOTTOM`/`SLAB_TOP`/`TRAPDOOR_*`/`HEAD`/`WALL`/`FENCE`/`POST` 等），缓存不可变 `BlockShape` | 监控摄像头 `ShapePreset.HEAD.toVoxelShape()` |
+| `ShapeLod`（数据层） | 三档精度：`FULL` 全频段 / `SIMPLE` 连通合并（≤4 盒）/ `BASE` 整体外接盒 | 碰撞箱默认 SIMPLE、中空结构用 FULL |
+| `ShapeResolver`（数据层） | 从 blockstate/模型 JSON 自动解析几何，按状态缓存（`ofModel()` 底层委托） | 电话亭模型自动取形 |
+| `BlockShape` / `PixelBox`（数据层） | 不可变盒集容器 + `rotateX/Y/Z`/`translate` 链式变换 + 预构建 `VoxelShape` 缓存；像素坐标系轴对齐盒 | 电话亭 `rotateY().translate().toVoxelShape()` |
+| 按状态缓存约定 | `ShapeResolver` 首查缓存；方块 `getOutlineShape`/`getCollisionShape` 建议按 BlockState 缓存最终结果 | `StreetBlock.FACING_SHAPE_CACHE`、电话亭 `OUTLINE/COLLISION_SHAPE_CACHE` |
 
 ## 编译
 
