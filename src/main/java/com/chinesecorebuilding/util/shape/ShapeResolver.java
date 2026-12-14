@@ -70,8 +70,14 @@ public final class ShapeResolver {
         {1, 1, 0}, {1, 0, 1}, {0, 1, 1}, {1, 1, 1}
     };
 
+    /** 连接/长椅系列几何形状后缀（与客户端 {@code BenchVariantModelResolver.Shape} 命名一致）。 */
+    private static final String[] SHAPE_SUFFIXES = {"-left", "-right", "-long", ""};
+
     /** 模型 id → 该模型解析出的全频盒集（含 parent 继承，跨状态共享）。 */
     private final Map<Identifier, List<PixelBox>> modelShapeCache = new ConcurrentHashMap<>();
+
+    /** 模型文件是否存在（按模型 id 缓存，回退探测时避免重复 IO）。 */
+    private final Set<Identifier> knownModelIds = ConcurrentHashMap.newKeySet();
 
     /** 方块状态 → 最终默认姿态形状（一次解析、终身复用）。 */
     private final Map<BlockState, BlockShape> stateShapeCache = new ConcurrentHashMap<>();
@@ -410,7 +416,9 @@ public final class ShapeResolver {
         }
         JsonObject modelJson = readJson(modelPath(modelId));
         if (modelJson == null) {
-            return List.of();
+            // 模型文件缺失：按客户端一致的「父继承 + 纹理覆盖」约定回退到基础模型
+            // （变种模型不落盘 JSON，几何完全继承自基础模型），避免变种无碰撞/不可选择
+            return parseFallbackParent(modelId);
         }
         List<PixelBox> boxes = new ArrayList<>();
         if (modelJson.has("parent")) {
@@ -421,6 +429,77 @@ public final class ShapeResolver {
         }
         visiting.remove(modelId);
         return boxes;
+    }
+
+    /**
+     * 变种模型缺失时执行父模型回退解析。
+     * <p>
+     * 客户端在模型加载期（{@code BenchVariantModelResolver}）为系列变种动态构造
+     * 「空 elements + parent 指向基础模型」的继承模型，几何完全来自基础模型；
+     * 服务端等价做法：将变种模型 id 收敛为基础模型 id 后递归解析。
+     * </p>
+     * <p>
+     * 命名约定（与客户端 {@code Series}/{@code Shape} 单点定义一致）：
+     * {@code 变种名 = 基础名 + [分隔符 + 变种号] + 几何形状后缀}，其中分隔符可为空串
+     * （公交站系列）。因此回退分两步：先剥离已知形状后缀（{@code -left}/{-right}/{-long}），
+     * 再对剩余名从长到短截取前缀，以「首个存在的模型文件」作为基础名——该前缀恰好就是
+     * 变种模型名剥除变种号后的部分，与该系列的基础模型一致。
+     * </p>
+     * <p>
+     * 示例：{@code block/bus_stop_pole01-left} 剥 {@code -left} 后
+     * 逐前缀探测命中 {@code block/bus_stop_pole}，父模型为
+     * {@code block/bus_stop_pole-left}；{@code block/notice_board_01_1} 逐前缀探测
+     * 命中 {@code block/notice_board_01}。
+     * </p>
+     *
+     * @param modelId 缺失的变种模型 id
+     * @return 父模型链解析出的像素盒集；无任何可回退的基础模型时返回空列表
+     */
+    private List<PixelBox> parseFallbackParent(Identifier modelId) {
+        String path = modelId.getPath();
+        // 第一步：剥离几何形状后缀，剩余部分为「基础名 + 变种号」
+        String shapeSuffix = "";
+        for (String suffix : SHAPE_SUFFIXES) {
+            if (!suffix.isEmpty() && path.endsWith(suffix)) {
+                shapeSuffix = suffix;
+                break;
+            }
+        }
+        String base = shapeSuffix.isEmpty() ? path : path.substring(0, path.length() - shapeSuffix.length());
+        // 基础名必须保留「命名空间目录段」（如 block/），空前缀或过短前缀无意义
+        int dirSlash = base.indexOf('/');
+        if (dirSlash < 0) {
+            return List.of();
+        }
+        // 第二步：从长到短截取前缀，首个存在的模型文件即基础模型（最接近真实命名）
+        for (int length = base.length() - 1; length > dirSlash + 1; length--) {
+            String prefix = base.substring(0, length);
+            Identifier parentId = Identifier.of(modelId.getNamespace(), prefix + shapeSuffix);
+            if (parentId.equals(modelId)) {
+                continue;
+            }
+            if (modelFileExists(parentId)) {
+                return parseModelFile(parentId, new HashSet<>());
+            }
+        }
+        return List.of();
+    }
+
+    /**
+     * 判断模型文件是否存在（成功读取缓存为正结果，避免重复无效 IO）。
+     *
+     * @param modelId 模型 id
+     * @return 该 id 对应的模型 JSON 是否可读取
+     */
+    private boolean modelFileExists(Identifier modelId) {
+        if (knownModelIds.contains(modelId)) {
+            return true;
+        }
+        boolean exists = readJson(modelPath(modelId)) != null;
+        if (exists) {
+            knownModelIds.add(modelId);
+        }
+        return exists;
     }
 
     /**

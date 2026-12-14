@@ -17,12 +17,15 @@ import java.util.Map;
  * 即使两者的 offset 逻辑完全相同。
  * 同时实现 {@link StatefulTextureProvider}，支持静态纹理覆盖：
  * 一个实例对应一个变种（bus_stop_roof_bracket / bus_stop_roof_bracket02）。
+ * 继承 {@link ModelShapeStreetBlock} 接入模型自动算形：碰撞 / 选择箱由
+ * blockstate / 模型 JSON 自动解析，变种模型缺失时回退继承基础模型几何。
  * </p>
  *
  * @see BusStopRoofBlock
  * @see StatefulTextureProvider
+ * @see ModelShapeStreetBlock
  */
-public class BusStopRoofBracketBlock extends StreetBlock implements StatefulTextureProvider {
+public class BusStopRoofBracketBlock extends ModelShapeStreetBlock implements StatefulTextureProvider {
 
     /** 支架的 Z 轴偏移量（单位：方块），-16 像素 */
     private static final float BRACKET_OFFSET = -1.0f;

@@ -13,8 +13,11 @@ import java.util.Map;
  * 公交站顶棚方块。
  * <p>
  * 公交站的屋顶结构，具有 Z=-16 像素的渲染偏移。
- * 继承 {@link StreetBlock} 获得 Directional + Layered 能力，
- * 同时覆写 {@link #getOffset} 提供朝向绑定的偏移计算。
+ * 继承 {@link ModelShapeStreetBlock} 接入模型自动算形：碰撞 / 选择箱由
+ * blockstate / 模型 JSON 自动解析，变种模型缺失时回退继承基础模型几何；
+ * 同时获得 Directional + Layered 能力，并覆写 {@link #getOffset} 提供朝向绑定的偏移。
+ * </p>
+ * <p>
  * 同时实现 {@link StatefulTextureProvider}，支持静态纹理覆盖：
  * 一个实例对应一个变种（bus_stop_roof / bus_stop_roof02），
  * 覆盖映射在模型加载阶段写入纹理表。
@@ -25,8 +28,9 @@ import java.util.Map;
  * </p>
  *
  * @see StatefulTextureProvider
+ * @see ModelShapeStreetBlock
  */
-public class BusStopRoofBlock extends StreetBlock implements StatefulTextureProvider {
+public class BusStopRoofBlock extends ModelShapeStreetBlock implements StatefulTextureProvider {
 
     /** 顶棚的 Z 轴偏移量（单位：方块），-16 像素 */
     private static final float ROOF_OFFSET = -1.0f;

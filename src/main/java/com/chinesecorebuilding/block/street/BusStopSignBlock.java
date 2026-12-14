@@ -21,7 +21,8 @@ import java.util.List;
  * 与 {@link BusStopNoticeBoardBlock}（公交站公告牌）语义不同，独立注册为单独类。
  * </p>
  * <p>
- * 继承 {@link StreetBlock} 获得 Directional + Layered + Offset 默认能力，
+ * 继承 {@link ModelShapeStreetBlock} 获得 Directional + Layered + Offset 默认能力，
+ * 碰撞箱 / 选择箱由模型 JSON 自动计算（{@code ShapeProvider.ofModel()}），
  * 额外实现文字编辑相关接口：
  * <ul>
  *   <li>{@link GuiInteractive} — 右键打开多行编辑 GUI</li>
@@ -37,8 +38,9 @@ import java.util.List;
  * @see GuiInteractive
  * @see SignTextProvider
  * @see TextBlockEntity
+ * @see ModelShapeStreetBlock
  */
-public class BusStopSignBlock extends StreetBlock
+public class BusStopSignBlock extends ModelShapeStreetBlock
         implements GuiInteractive, BlockEntityProvider, SignTextProvider {
 
     /** 默认文字位置 X 分量（方块局部坐标，居中）。 */

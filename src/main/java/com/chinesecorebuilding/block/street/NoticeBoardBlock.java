@@ -10,16 +10,17 @@ import java.util.Map;
 /**
  * 告示板方块（notice_board_01）。
  * <p>
- * 街道信息告示设施，继承 {@link StreetBlock} 获得 4 向朝向、CUTOUT 渲染层与渲染偏移能力。
+ * 街道信息告示设施，继承 {@link ModelShapeStreetBlock}：碰撞箱 / 选择箱由模型 JSON
+ * 自动计算（{@code ShapeProvider.ofModel()}），并保留 4 向朝向、CUTOUT 渲染层。
  * 同时实现 {@link StatefulTextureProvider}，支持静态纹理覆盖：
  * 一个实例对应一个变种（notice_board_01 / notice_board_01_2 / notice_board_01_3），
  * 覆盖映射在模型加载阶段写入纹理表。
  * </p>
  *
- * @see StreetBlock
+ * @see ModelShapeStreetBlock
  * @see StatefulTextureProvider
  */
-public class NoticeBoardBlock extends StreetBlock implements StatefulTextureProvider {
+public class NoticeBoardBlock extends ModelShapeStreetBlock implements StatefulTextureProvider {
 
     /** 纹理变量名（不带 # 前缀）到贴图路径的覆盖映射，空映射表示不覆盖。 */
     private final Map<String, String> textureOverrides;

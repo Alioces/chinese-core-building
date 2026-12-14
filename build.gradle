@@ -41,6 +41,17 @@ loom {
 	}
 }
 
+sourceSets {
+	main {
+		resources {
+			// 数据生成输出目录：runDatagen 将 blockstate / 物品模型写入此处，
+			// 需显式纳入资源目录，否则无法进入运行时 classpath 与最终 jar，
+			// 会导致 ShapeResolver 读不到 blockstate 而返回空形状（方块无碰撞/无法选择）。
+			srcDirs += 'src/main/generated'
+		}
+	}
+}
+
 // 数据生成：为 fabric-datagen 入口（位于 client 源集）注册 runDatagen 任务。
 // client = true 使 datagen 运行时包含 client 源集，否则 splitEnvironmentSourceSets
 // 分离出的 client 代码无法被 datagen 入口扫描到。
