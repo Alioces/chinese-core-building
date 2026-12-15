@@ -12,12 +12,13 @@
 | **最近修订** | 2026-12-15 |
 | **作者** | Alioces &lt;1832321966@qq.com&gt; |
 | **审核人** | Alioces |
-| **文档状态** | 已审核，接口层次与当前代码一致；§2/§3 已补充碰撞箱/选择箱形状能力接口（`ShapeProvider`、`ShapeDetail`）、统一接线基类 `ModelShapeStreetBlock` 与 `ShapeResolver` 变种模型回退；§3.3 Offset 保持纯状态偏移（邻居依赖偏移由方块状态自计算）、§3.14 消防栓族判定收敛于 `FireHydrantBlock`（原 `FireHydrantType` 接口已移除）；§3.13.4 已同步 `Monitor01Block` 右键交互（实现 `Interactive`，`HEAD` 枚举属性 + `getInteraction()` 右键循环切换头朝向，`Monitor01Head.next()` 固定序递进，状态仅在服务端写入）；§3.10/§3.13.6/§2 已同步 `BusStopPoleBlock` 空手右键交互（不再自动连接，继承 `StreetBlock` + 实现 `Interactive`，按玩家方位写入 `LEFT`/`RIGHT`，同侧再击收回；仅复用 `LineConnectable.LEFT`/`RIGHT` 常量与 blockstate 映射）
+| **文档状态** | 已审核，接口层次与当前代码一致；§2/§3 已补充碰撞箱/选择箱形状能力接口（`ShapeProvider`、`ShapeDetail`）、统一接线基类 `ModelShapeStreetBlock` 与 `ShapeResolver` 变种模型回退；§3.3 Offset 保持纯状态偏移（邻居依赖偏移由方块状态自计算）、§3.14 消防栓族判定收敛于 `FireHydrantBlock`（原 `FireHydrantType` 接口已移除）；§3.13.4 已同步 `Monitor01Block` 右键交互（实现 `Interactive`，`HEAD` 枚举属性 + `getInteraction()` 右键循环切换头朝向，`Monitor01Head.next()` 固定序递进，状态仅在服务端写入）；§3.10/§3.13.6/§2 已同步 `BusStopPoleBlock` 空手右键交互（不再自动连接，继承 `StreetBlock` + 实现 `Interactive`，按玩家方位写入 `LEFT`/`RIGHT`，同侧再击收回；仅复用 `LineConnectable.LEFT`/`RIGHT` 常量与 blockstate 映射）；§6.2 已同步 `BusStopSignBlock` 默认文字行播种位置（z 限定 0.3，x/y 不做限定）
 
 **修订记录**
 
 | 版本 | 日期 | 修订人 | 摘要 |
 |:----:|------|--------|------|
+| v1.13 | 2026-12-15 | Alioces | `BusStopSignBlock` 默认文字行位置调整：`DEFAULT_TEXT_Z` 由 1.01 改为 0.3（z 限定，贴合站牌板面），x/y 不做限定（`DEFAULT_TEXT_X` 0.5 / `DEFAULT_TEXT_Y` 0.7 起按 `LINE_SPACING` 逐行叠放）；位置经 `getDefaultLinePosition` 三端同源（方块播种 / GUI 新增行 / GUI 补空行）；§6.2 position 字段说明同步 |
 | v1.12 | 2026-12-15 | Alioces | `BusStopPoleBlock` 停止自动邻居连接改为空手右键交互：不再继承 `AbstractLineConnectingBlock` / 实现 `LineConnectable`，改继承 `StreetBlock` + 实现 `Interactive`（`getInteraction()` 按玩家相对方块的水平方位点积写入 `LEFT`/`RIGHT`，同侧再击收回，手持物品返回 `PASS`）；仅复用 `LineConnectable.LEFT`/`RIGHT` 属性常量与 blockstate left/right 映射约定（`left=true→-right`、`right=true→-left`）；§2 典型组合表、§3.10、§3.13.6 末同步 |
 | v1.0 | 2026-10-29 | Alioces | 初始编写 |
 | v1.1 | 2026-12-02 | Alioces | 补全接口层次图（烘焙链/连接/轴向接口）；新增 §4 模型烘焙链能力接口汇总 |
@@ -1247,7 +1248,7 @@ sequenceDiagram
 | 字段 | 类型 | 说明 |
 |------|------|------|
 | `text` | `Text` | 文字内容（支持 JSON 富文本） |
-| `position` | `Vec3d` | 方块空间相对偏移（`TextLine.DEFAULT_POSITION` = 0.5, 0.6, 1.01 = +Z 面外侧，避免 Z-fighting）。注意：方块可通过 `createBlockEntity` 播种自己的初始位置，例如 `SingleLineRoadSignBlock` 播种 (0.5, 0.6, 0.9) 以贴合路标板面 |
+| `position` | `Vec3d` | 方块空间相对偏移（`TextLine.DEFAULT_POSITION` = 0.5, 0.6, 1.01 = +Z 面外侧，避免 Z-fighting）。注意：方块可通过 `createBlockEntity` 播种自己的初始位置，例如 `SingleLineRoadSignBlock` 播种 (0.5, 0.6, 0.9) 以贴合路标板面；`BusStopSignBlock` 播种 (0.5, 0.7, 0.3)（z 限定 0.3 贴合站牌板面，x/y 不做限定） |
 | `color` | `int` | 文字颜色 0xAARRGGBB |
 | `scale` | `float` | 缩放因子（默认 1.0） |
 | `glowing` | `boolean` | 是否发光 |

@@ -12,12 +12,13 @@
 | **最近修订** | 2026-12-15 |
 | **作者** | Alioces &lt;1832321966@qq.com&gt; |
 | **审核人** | Alioces |
-| **文档状态** | 已审核，与现有方块/客户端代码同步；§4.1/§4.4/§6/§7/§9 已补充碰撞箱/选择箱形状系统（`ShapeProvider`/`ShapeDetail`）与街道块统一算形基类（`ModelShapeStreetBlock`）、`ShapeResolver` 变种回退；§4.4 已补充消防栓族与护柱状态自计算下沉条目（消防栓族基类 `FireHydrantBlock` 内聚静态 `isFireHydrantBelow`，原 `FireHydrantType` 接口已移除；`SiameseConnectionBlock` / `FireHydrantBollardBlock`）；§4.4 已同步 `Monitor01Block` 右键交互（实现 `Interactive`，`getInteraction()` 右键循环切换头朝向，`Monitor01Head.next()` 枚举循环）；§4.4 已同步 `BusStopPoleBlock` 空手右键交互（继承 `StreetBlock`、不再自动邻居连接，`getInteraction()` 按玩家方位写入 `LEFT`/`RIGHT`，同侧再击收回） |
+| **文档状态** | 已审核，与现有方块/客户端代码同步；§4.1/§4.4/§6/§7/§9 已补充碰撞箱/选择箱形状系统（`ShapeProvider`/`ShapeDetail`）与街道块统一算形基类（`ModelShapeStreetBlock`）、`ShapeResolver` 变种回退；§4.4 已补充消防栓族与护柱状态自计算下沉条目（消防栓族基类 `FireHydrantBlock` 内聚静态 `isFireHydrantBelow`，原 `FireHydrantType` 接口已移除；`SiameseConnectionBlock` / `FireHydrantBollardBlock`）；§4.4 已同步 `Monitor01Block` 右键交互（实现 `Interactive`，`getInteraction()` 右键循环切换头朝向，`Monitor01Head.next()` 枚举循环）；§4.4 已同步 `BusStopPoleBlock` 空手右键交互（继承 `StreetBlock`、不再自动邻居连接，`getInteraction()` 按玩家方位写入 `LEFT`/`RIGHT`，同侧再击收回）；§4.4 已同步 `BusStopSignBlock` 默认文字行位置（z 限定 0.3，x/y 不做限定） |
 
 **修订记录**
 
 | 版本 | 日期 | 修订人 | 摘要 |
 |:----:|------|--------|------|
+| v1.13 | 2026-12-15 | Alioces | `BusStopSignBlock` 默认文字行位置调整：`DEFAULT_TEXT_Z` 由 1.01 改为 0.3（z 限定，贴合站牌板面），x/y 不做限定（`DEFAULT_TEXT_X` 0.5 / `DEFAULT_TEXT_Y` 0.7 起按 `LINE_SPACING` 逐行叠放）；位置经 `getDefaultLinePosition` 三端同源（方块播种 / GUI 新增行 / GUI 补空行）；§4.4 方块表条目同步 |
 | v1.12 | 2026-12-15 | Alioces | `BusStopPoleBlock` 停止自动邻居连接改为空手右键交互：继承 `StreetBlock`（原继承 `AbstractLineConnectingBlock`），实现 `Interactive`（`getInteraction()` 按玩家相对方位点积写入 `LEFT`/`RIGHT`，同侧再击收回，手持物品返回 `PASS`）；blockstate left/right 映射约定不变；§4.4 方块表与 §6 形状接入说明同步 |
 | v1.0 | 2026-10-31 | Alioces | 初始编写 |
 | v1.1 | 2026-12-02 | Alioces | 修正 JDK 说明（17→21 统一）；更新长椅系列连接/贴图修复状态；补充 blockstate left/right 映射约定；补充 §7.10 模型标识解析陷阱 |
@@ -389,7 +390,7 @@ BlockEntityRenderer 管线通过 `createBlockEntityChain()` 获取完整装饰�
 | `BusStopNoticeBoardBlock` | 继承 `ModelShapeStreetBlock` | 公交站公告牌（模型自动算形） |
 | `BusStopRoofBlock` | 继承 `ModelShapeStreetBlock` | 公交站顶棚（模型自动算形，覆写 `getOffset` 对齐渲染偏移） |
 | `BusStopRoofBracketBlock` | 继承 `ModelShapeStreetBlock` | 公交站顶棚支架（模型自动算形，覆写 `getOffset` 对齐渲染偏移） |
-| `BusStopSignBlock` | 继承 `ModelShapeStreetBlock` + `GuiInteractive, BlockEntityProvider, SignTextProvider` | 公交站牌：多行文字编辑（`multi_line`）+ 模型自动算形 |
+| `BusStopSignBlock` | 继承 `ModelShapeStreetBlock` + `GuiInteractive, BlockEntityProvider, SignTextProvider` | 公交站牌：多行文字编辑（`multi_line`）+ 模型自动算形。默认文字行位置 z 限定 0.3（贴合站牌板面；x/y 不做限定，沿 0.5/0.7 基准逐行按 `LINE_SPACING` 堆叠），位置经 `getDefaultLinePosition` 三端同源下发（方块播种 / GUI「+ 添加」 / GUI 补空行） |
 | `CurbBlock` | 继承 `ModelShapeStreetBlock` | 马路牙子（模型自动算形） |
 | `ParkingFeeQrCodeBlock` | 继承 `ModelShapeStreetBlock` | 停车缴费二维码牌（模型自动算形） |
 | `ElectricalBoxBlock` | 继承 `ModelShapeStreetBlock` | 配电箱3（模型自动算形） |

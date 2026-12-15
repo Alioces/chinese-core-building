@@ -12,12 +12,13 @@
 | **最近修订** | 2026-12-15 |
 | **作者** | Alioces &lt;1832321966@qq.com&gt; |
 | **审核人** | Alioces |
-| **文档状态** | 已审核，与当前代码同步；核心接口表已同步 `BusStopPoleBlock` 空手右键交互与形状接入说明 |
+| **文档状态** | 已审核，与当前代码同步；核心接口表已同步 `BusStopPoleBlock` 空手右键交互与形状接入说明；`SignTextProvider` 行已同步 `BusStopSignBlock` 默认文字行播种位置（z 限定 0.3，x/y 不做限定） |
 
 **修订记录**
 
 | 版本 | 日期 | 修订人 | 摘要 |
 |:----:|------|--------|------|
+| v1.13 | 2026-12-15 | Alioces | `BusStopSignBlock` 默认文字行位置调整：`DEFAULT_TEXT_Z` 由 1.01 改为 0.3（z 限定，贴合站牌板面），x/y 不做限定（沿 0.5/0.7 基准按 `LINE_SPACING` 逐行叠放）；位置经 `getDefaultLinePosition` 三端同源（方块播种 / GUI 新增行 / GUI 补空行）；文档索引同步 |
 | v1.12 | 2026-12-15 | Alioces | `BusStopPoleBlock` 停止自动邻居连接改为空手右键交互：继承 `StreetBlock`、实现 `Interactive`（`getInteraction()` 按玩家相对方块的水平方位写入 `LEFT`/`RIGHT`，同侧再击收回，手持物品返回 `PASS`），模型变体由 blockstate multipart 切换；`LineConnectable` 行注明公交站柱改为交互伸出（仅复用 `LEFT`/`RIGHT` 属性与 blockstate 映射）；形状系统行更新独立接线案例为继承 StreetBlock 后手动接入 |
 | v1.0 | 2026-10-29 | Alioces | 初始编写 |
 | v1.1 | 2026-12-02 | Alioces | 补全连接能力接口、烘焙链能力接口清单；编译命令同步为 JDK 21 |
