@@ -1,5 +1,7 @@
 package com.chinesecorebuilding.block.street;
 
+import com.chinesecorebuilding.block.properties.BlockInteraction;
+import com.chinesecorebuilding.block.properties.Interactive;
 import com.chinesecorebuilding.block.properties.model.Directional;
 import com.chinesecorebuilding.util.shape.ShapePreset;
 import net.minecraft.block.Block;
@@ -7,6 +9,7 @@ import net.minecraft.block.BlockState;
 import net.minecraft.block.ShapeContext;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.EnumProperty;
+import net.minecraft.util.ActionResult;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.BlockView;
@@ -36,11 +39,17 @@ import net.minecraft.world.BlockView;
  * </pre>
  * </p>
  *
+ * <h3>交互方式：</h3>
+ * <p>
+ * 右键点击循环切换头朝向（{@code center → front → left → right → center}），
+ * 使靠墙挂载的三个状态在游戏内可操作，模型变体切换由 blockstate multipart 完成。
+ * </p>
+ *
  * @see Monitor01Head
  * @see StreetBlock
  * @see com.chinesecorebuilding.block.properties.model.Directional
  */
-public class Monitor01Block extends StreetBlock {
+public class Monitor01Block extends StreetBlock implements Interactive {
 
     /**
      * 头朝向属性，序列化为 {@code head}，用于 blockstate 切换模型变体。
@@ -101,5 +110,25 @@ public class Monitor01Block extends StreetBlock {
     @Override
     public VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
         return ShapePreset.HEAD.toVoxelShape();
+    }
+
+    /**
+     * 返回右键交互处理器，实现头朝向的循环切换。
+     * <p>
+     * 每右键一次，头朝向按 {@link Monitor01Head#next()} 的固定顺序
+     * {@code center → front → left → right → center} 递进，
+     * 由 CustomBlock.onUse 自动委托执行；状态更新仅在服务端写入。
+     * </p>
+     *
+     * @return 头朝向循环切换处理器
+     */
+    @Override
+    public BlockInteraction getInteraction() {
+        return (state, world, pos, player, hand, hit) -> {
+            if (!world.isClient) {
+                world.setBlockState(pos, state.with(HEAD, state.get(HEAD).next()), Block.NOTIFY_ALL);
+            }
+            return ActionResult.SUCCESS;
+        };
     }
 }

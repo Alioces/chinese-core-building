@@ -10,10 +10,13 @@ import net.minecraft.world.BlockView;
 /**
  * 消防栓方块（fire_hydrant01）。
  * <p>
- * 独立消防设施，继承 {@link StreetBlock} 获得 4 向朝向、CUTOUT 渲染层与渲染偏移能力。
+ * 消防栓族基类，继承 {@link StreetBlock} 获得 4 向朝向、CUTOUT 渲染层与渲染偏移能力；
+ * 本类及所有子类（如三通连接器 {@link SiameseConnectionBlock}）构成"消防栓族"，
+ * 供玩法逻辑通过 {@link #isFireHydrantBelow} 统一识别"下方是否为消防方块"。
  * </p>
  *
  * @see StreetBlock
+ * @see SiameseConnectionBlock
  */
 public class FireHydrantBlock extends StreetBlock {
 
@@ -55,5 +58,27 @@ public class FireHydrantBlock extends StreetBlock {
     @Override
     public VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
         return ShapePreset.POST.toVoxelShape();
+    }
+
+    /**
+     * 判断指定方块位置的下方是否为消防栓族方块（本类或其子类）。
+     * <p>
+     * 判定基于 {@code instanceof FireHydrantBlock}：消防栓基类及所有子类
+     * （如三通连接器 {@link SiameseConnectionBlock}）均命中，因此护柱只需调用本方法即可覆盖
+     * "下方是消防栓"与"下方是三通连接器"等场景。
+     * 消防栓护柱（{@link FireHydrantBollardBlock}）在放置 / 下方邻居更新阶段（状态自计算路径）
+     * 调用本方法确定是否下沉，非渲染期热路径。
+     * </p>
+     *
+     * @param world 世界视图（可为空，防御性处理）
+     * @param pos   当前方格位置（可为空，防御性处理）
+     * @return 下方方块属于消防栓族返回 true，否则 false
+     */
+    public static boolean isFireHydrantBelow(BlockView world, BlockPos pos) {
+        if (world == null || pos == null) {
+            return false;
+        }
+        BlockState below = world.getBlockState(pos.down());
+        return below.getBlock() instanceof FireHydrantBlock;
     }
 }

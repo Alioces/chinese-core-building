@@ -56,4 +56,18 @@ public enum Monitor01Head implements StringIdentifiable {
     public String asString() {
         return name().toLowerCase();
     }
+
+    /**
+     * 返回枚举定义顺序上的下一个头朝向，用于右键循环切换。
+     * <p>
+     * 固定顺序为 {@code CENTER → FRONT → LEFT → RIGHT}，末尾回到 {@code CENTER}，
+     * 与 blockstate multipart 的分支顺序保持视觉上的连续递进。
+     * </p>
+     *
+     * @return 下一个头朝向，达到末尾时回到 {@link #CENTER}
+     */
+    public Monitor01Head next() {
+        Monitor01Head[] values = values();
+        return values[(ordinal() + 1) % values.length];
+    }
 }

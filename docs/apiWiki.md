@@ -9,10 +9,10 @@
 |------|------|
 | **文档名称** | 方块能力接口 API 文档 |
 | **编写时间** | 2026-10-29 |
-| **最近修订** | 2026-12-14 |
+| **最近修订** | 2026-12-15 |
 | **作者** | Alioces &lt;1832321966@qq.com&gt; |
 | **审核人** | Alioces |
-| **文档状态** | 已审核，接口层次与当前代码一致；§2/§3 已补充碰撞箱/选择箱形状能力接口（`ShapeProvider`、`ShapeDetail`）、统一接线基类 `ModelShapeStreetBlock` 与 `ShapeResolver` 变种模型回退 |
+| **文档状态** | 已审核，接口层次与当前代码一致；§2/§3 已补充碰撞箱/选择箱形状能力接口（`ShapeProvider`、`ShapeDetail`）、统一接线基类 `ModelShapeStreetBlock` 与 `ShapeResolver` 变种模型回退；§3.3 Offset 保持纯状态偏移（邻居依赖偏移由方块状态自计算）、§3.14 消防栓族判定收敛于 `FireHydrantBlock`（原 `FireHydrantType` 接口已移除）
 
 **修订记录**
 
@@ -27,6 +27,8 @@
 | v1.6 | 2026-12-14 | Alioces | 新增 §4.5 变种批量注册与代码构造子模型（纹理变种）专项讲解：`TextureVariantRegistry`（静态工具类 + registerAll 范式，14 个独立变种方块）、`BenchVariantModelResolver`（Series/Shape 枚举 + 空 elements 父继承子模型）、`TextureOverrideModelLoader`（Access Widener 写入 textureMap）、`ModelPluginRegistry.resolveBlock`（`stripRightmostSegment` 双分隔符逐段回退）、`ItemDisplayScaleProvider`（双模式父模型回退 + 标准基准优雅降级）；命名约定、纹理变量映射、同源覆盖语义全覆盖 |
 | v1.7 | 2026-12-14 | Alioces | 新增 §3.13 形状系统（碰撞/选择箱）完整章节：`ShapeProvider`/`ShapeDetail` 能力接口（§3.13.1 / §3.13.2 接口说明、层级图）与 `util/shape` 数据层（`PixelBox`/`BlockShape`/`ShapePreset`/`ShapeLod`/`ShapeResolver` + 旋转/平移链式变换）；以 `EmergencyTelephoneBoothBlock`（§3.13.3 ofModel 解析 + 显式覆盖碰撞档位 + 按 BlockState 缓存）与 `Monitor01Block`（§3.13.4 ShapePreset.HEAD 预设接入）为实例；§2 接口层次图与典型组合表同步收录形状接口 |
 | v1.8 | 2026-12-14 | Alioces | §3.13 新增 §3.13.6/§3.13.7：统一接线基类 `ModelShapeStreetBlock`（继承 `StreetBlock` + `ShapeProvider`/`ShapeDetail`，内置 `MODEL_SHAPE = ofModel()`、全局 `OUTLINE/COLLISION_SHAPE_CACHE` 与 `rotateY → translate` 变换，9 个街道方块继承即一键算形，消除 8 份重复样板；另 `BusStopPoleBlock` 脱离 StreetBlock 链独立接线，复用同范式并移除 `ShapePreset.POST`）与 `ShapeResolver` 变种模型回退（`parseFallbackParent`：先按 `SHAPE_SUFFIXES` 剥 `-left/-right/-long` 形状后缀、再从长到短截前缀命中「首个存在的基础模型」，与客户端 `BenchVariantModelResolver` 父继承回退语义一致；`modelFileExists` + `knownModelIds` 缓存命中避免重复无效 IO）；§3.13.5 缓存约定表补充 `ModelShapeStreetBlock` 全局状态缓存行；§2 模型自动解析行同步补充基类指向；§4.5 变种章节补充形状回退交叉引用 |
+| v1.10 | 2026-12-15 | Alioces | 消防栓族判定收敛到方块类：按 YAGNI 反对过度架构原则删除接口 `FireHydrantType`，静态方法 `isFireHydrantBelow` 移入 `FireHydrantBlock`（判定改为 `instanceof FireHydrantBlock`，基类与全部子类如三通连接器自动命中）；`FireHydrantBlock` 移除 `implements` 并内聚判定方法，`FireHydrantBollardBlock` / `SiameseConnectionBlock` 改用 `FireHydrantBlock.isFireHydrantBelow`；§3.3 状态自计算范式与 §3.14 章节同步 |
+| v1.9 | 2026-12-15 | Alioces | §3.3 Offset 明确「偏移只由方块状态决定」约束：不新增世界感知方法，需要按邻居判定的偏移由方块在放置/邻居更新阶段把判定结果写入自身状态属性（状态自计算范式）；新增 §3.14 消防类别标识接口 `FireHydrantType`（Marker + 静态 `isFireHydrantBelow` 下方消防方块判定，`FireHydrantBlock` 实现、`SiameseConnectionBlock` 继承获得标记）；`FireHydrantBollardBlock` 新增下沉属性 `SUNK`、覆写 `getPlacementState`/`getStateForNeighborUpdate` 自计算、`getOffset(BlockState)` 按状态返回整块下沉偏移（dy=-1）与 `getCollisionShape`（下沉态返回 `VoxelShapes.empty()`，顶部不保留碰撞箱） |
 
 ---
 
@@ -356,18 +358,38 @@ classDiagram
 |------|------|
 | **用途** | 声明方块渲染时需要应用 3D 空间偏移 |
 | **依赖** | 无（可与 Rotatable/Directional 任意组合） |
-| **BlockState 属性** | 无新增（偏移量由实现类根据已有属性计算） |
+| **BlockState 属性** | 接口不新增；需要按邻居判定的偏移由实现类自加状态属性并自计算写入（如护柱的 `SUNK`），`getOffset` 仅按状态读取 |
 | **客户端消费方** | `OffsetBakedModel` + `OffsetDecorator` |
 
 **核心方法**：
 
 | 方法 | 说明 |
 |------|------|
-| `getOffset(BlockState)` | 返回 `float[]{dx, dy, dz}`，单位为方块格（1.0 = 1 格） |
+| `getOffset(BlockState)` | 返回 `float[]{dx, dy, dz}`，单位为方块格（1.0 = 1 格）。仅接收 `BlockState` 参数，偏移只由方块状态决定，渲染热路径零世界依赖 |
 
 **零分配约定**：`getOffset` 处于渲染热路径（每帧/每块调用），**禁止每次调用分配新数组**。
 推荐预构建按朝向索引的偏移查找表（索引 = `Direction.ordinal()`），运行时 O(1) 读取；
 无偏移场景直接返回共享常量（接口默认实现已返回 `Offset.ZERO_OFFSET`）。
+
+**状态自计算范式**（需要按邻居方块动态偏移时，零分配且接口纯净）：
+```java
+// 消防栓护柱：下方为消防类型方块时整体下沉一格，包裹消防栓底座。
+// 判定结果在放置 / 邻居更新时写入自身状态属性 SUNK，getOffset 仅做常量读取
+public static final BooleanProperty SUNK = BooleanProperty.of("sunk");
+
+@Override
+public BlockState getPlacementState(ItemPlacementContext ctx) {
+    return super.getPlacementState(ctx)
+            .with(SUNK, FireHydrantBlock.isFireHydrantBelow(ctx.getWorld(), ctx.getBlockPos()));
+}
+
+@Override
+public float[] getOffset(BlockState state) {
+    return state.get(SUNK)
+            ? BURY_INTO_HYDRANT_OFFSET      // {0, -1, 0}
+            : Offset.ZERO_OFFSET;
+}
+```
 
 **典型实现**（与 Directional 组合，基于 `StreetBlock.buildFacingOffsetTable`）：
 ```java
@@ -918,6 +940,69 @@ public abstract class ModelShapeStreetBlock extends StreetBlock implements Shape
 > **配套资源约定**：`src/main/generated`（`runDatagen` 输出的 blockstate）已由 `build.gradle`
 > 通过 `sourceSets.main.resources.srcDirs` 显式纳入资源目录，否则 blockstate 进不了运行时 classpath，
 > `ShapeResolver` 读不到 blockstate 同样会导致变种无碰撞 / 无法选择。
+
+---
+
+### 3.14 FireHydrantBlock 消防栓族与下沉判定
+
+| 项目 | 说明 |
+|------|------|
+| **用途** | 消防设施族基类（消防栓 / 三通连接器等的公共父类），并内聚"下方是否为消防栓族方块"的判定入口，供消防栓护柱状态自计算复用 |
+| **类型** | 普通方块基类（非接口），子类通过继承自动归入消防栓族 |
+| **位置** | `com.chinesecorebuilding.block.street.FireHydrantBlock` |
+
+**识别语义**：消防栓族以 `FireHydrantBlock` 为基类，玩法代码只需
+`instanceof FireHydrantBlock` 即可覆盖基类与全部子类（如 `SiameseConnectionBlock`
+继承后自动命中），无需依赖具体方块类。
+
+**静态工厂方法**：
+
+| 方法 | 说明 |
+|------|------|
+| `isFireHydrantBelow(BlockView, BlockPos)` | 判定指定位置的下方方块是否为消防栓族（`pos.down()` 方块 `instanceof FireHydrantBlock`，覆盖消防栓 / 三通连接器等子类）；`world` / `pos` 为 null 时防御性返回 false |
+
+**典型消费方**（`FireHydrantBollardBlock` 消防栓护柱）：`isFireHydrantBelow` 仅在<b>放置 / 下方邻居更新</b>阶段调用，
+判定结果写入自身状态属性 `SUNK`；渲染偏移与碰撞箱按状态读取，接口保持纯净、热路径零世界依赖。
+
+```java
+// 下沉状态属性：下方为消防类型方块时置 true
+public static final BooleanProperty SUNK = BooleanProperty.of("sunk");
+
+// 状态自计算：放置时按下方方块确定是否下沉
+@Override
+public BlockState getPlacementState(ItemPlacementContext ctx) {
+    return super.getPlacementState(ctx)
+            .with(SUNK, FireHydrantBlock.isFireHydrantBelow(ctx.getWorld(), ctx.getBlockPos()));
+}
+
+// 邻居更新：下方消防方块被拆走后自动恢复独立放置姿态
+@Override
+public BlockState getStateForNeighborUpdate(BlockState state, Direction direction,
+                                            BlockState neighborState, WorldAccess world,
+                                            BlockPos pos, BlockPos neighborPos) {
+    if (direction == Direction.DOWN) {
+        return state.with(SUNK, FireHydrantBlock.isFireHydrantBelow(world, pos));
+    }
+    return super.getStateForNeighborUpdate(state, direction, neighborState, world, pos, neighborPos);
+}
+
+// 渲染偏移：下沉态 → 整块下沉一格（护柱嵌套包裹消防栓底座），零分配
+@Override
+public float[] getOffset(BlockState state) {
+    return state.get(SUNK)
+            ? BURY_INTO_HYDRANT_OFFSET   // {0, -1, 0}
+            : Offset.ZERO_OFFSET;
+}
+
+// 碰撞箱：下沉态本格顶部为镂空空间，不保留碰撞箱
+@Override
+public VoxelShape getCollisionShape(BlockState state, BlockView world, BlockPos pos, ShapeContext context) {
+    if (state.get(SUNK)) {
+        return VoxelShapes.empty();
+    }
+    return super.getCollisionShape(state, world, pos, context);
+}
+```
 
 ---
 

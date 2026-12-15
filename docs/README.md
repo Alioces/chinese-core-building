@@ -9,7 +9,7 @@
 |------|------|
 | **文档名称** | 项目索引与快速入门 |
 | **编写时间** | 2026-10-29 |
-| **最近修订** | 2026-12-14 |
+| **最近修订** | 2026-12-15 |
 | **作者** | Alioces &lt;1832321966@qq.com&gt; |
 | **审核人** | Alioces |
 | **文档状态** | 已审核，与当前代码同步 |
@@ -27,6 +27,8 @@
 | v1.6 | 2026-12-14 | Alioces | 新增「纹理变种批量注册（同几何·异贴图）」索引节：`TextureVariantRegistry` 批量注册独立变种方块、`BenchVariantModelResolver` 代码构造父继承子模型、`TextureOverrideModelLoader` 写入 textureMap、`resolveBlock` 双分隔符回退、`ItemDisplayScaleProvider` 双模式父模型回退与优雅降级，链接 apiWiki §4.5；文档索引同步 |
 | v1.7 | 2026-12-14 | Alioces | 新增「碰撞箱 / 选择箱（形状系统）」索引节：`ShapeProvider`/`ShapeDetail` 能力接口与 `ShapePreset`/`ShapeLod`/`ShapeResolver`/`BlockShape`/`PixelBox` 数据层说明、按状态缓存约定，以电话亭（ofModel + FULL 档位）与监控摄像头（HEAD 预设）为案例，链接 apiWiki §3.13；文档索引同步 |
 | v1.8 | 2026-12-14 | Alioces | 形状系统索引节补充：街道设施统一接线基类 `ModelShapeStreetBlock`（继承 StreetBlock + ofModel + 全局状态缓存 + rotateY→translate，9 个街道方块一键算形）、`ShapeResolver` 变种模型回退（`parseFallbackParent`，与客户端父继承回退语义一致，修复系列变种无碰撞/不可选）、`src/main/generated` 经 build.gradle 纳入 main 资源目录（blockstate 进运行时 classpath）；编译说明补 runDatagen 配套约定；文档索引同步 |
+| v1.9 | 2026-12-15 | Alioces | 消防设施类别与护柱状态自计算下沉：`Offset` 明确「偏移只由方块状态决定」约束（不新增接口方法，热路径零世界依赖）；新增 `FireHydrantType` 消防类别标识接口（Marker + 静态 `isFireHydrantBelow`）；`SiameseConnectionBlock` 改继承 `FireHydrantBlock` 归入消防类别；`FireHydrantBollardBlock` 新增下沉属性 `SUNK`，在放置 / 下方邻居更新阶段自计算写入，`getOffset(BlockState)` 按状态返回整块下沉偏移（dy=-1）、`getCollisionShape` 下沉态返回 `VoxelShapes.empty()`（顶部不保留碰撞箱）；文档索引同步 |
+| v1.10 | 2026-12-15 | Alioces | 消防栓族判定收敛到方块类：按 YAGNI 反对过度架构原则删除接口 `FireHydrantType`，`isFireHydrantBelow` 静态方法移入消防栓基类 `FireHydrantBlock`、判定逻辑改为 `instanceof FireHydrantBlock`（基类与三通连接器等子类自动命中）；`FireHydrantBollardBlock` 改为调用 `FireHydrantBlock.isFireHydrantBelow`；文档索引同步 |
 
 ---
 
@@ -49,6 +51,12 @@
 | `SignTextProvider` | 文字层渲染能力 | `TextBakedModel` + `TextBlockRenderer` |
 | `GuiInteractive` | 客户端 GUI 交互 | `GuiScreenRegistry` + `UseBlockCallback` |
 | `PlacementBehavior` | 放置后处理挂钩 | `CustomBlock.getPlacementState()` |
+
+### 消防族判定（基类静态方法）
+
+| 载体 | 能力 | 消费方 |
+|------|------|--------|
+| `FireHydrantBlock#isFireHydrantBelow` | 消防栓族基类静态判定（`instanceof FireHydrantBlock`，覆盖消防栓 / 三通连接器等子类） | 玩法逻辑按族识别（消防栓护柱下沉偏移 / 未来水压联动等） |
 
 ### 动态连接能力接口
 

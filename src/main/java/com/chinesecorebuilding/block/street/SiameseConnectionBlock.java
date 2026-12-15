@@ -10,12 +10,16 @@ import net.minecraft.world.BlockView;
 /**
  * 消防三通连接器方块（siamese_connection）。
  * <p>
- * 消防供水设施，继承 {@link StreetBlock} 获得 4 向朝向、CUTOUT 渲染层与渲染偏移能力。
+ * 消防供水设施，继承 {@link FireHydrantBlock} 归入消防栓族：作为其子类，
+ * 会被 {@link FireHydrantBlock#isFireHydrantBelow} 判定为"下方消防方块"，
+ * 可作为消防栓护柱（{@link FireHydrantBollardBlock}）的下沉基底；
+ * 同时经由父类获得 4 向朝向、CUTOUT 渲染层与渲染偏移能力。
  * </p>
  *
- * @see StreetBlock
+ * @see FireHydrantBlock
+ * @see FireHydrantBollardBlock
  */
-public class SiameseConnectionBlock extends StreetBlock {
+public class SiameseConnectionBlock extends FireHydrantBlock {
 
     /**
      * 构造函数。

@@ -34,6 +34,11 @@ import net.minecraft.block.BlockState;
  * 偏移查找表为静态不可变数据，一次性构建后只读共享，禁止在 {@code getOffset} 中每次调用 new 数组
  * （该方法处于渲染热路径，逐查询分配会引发 GC 压力与掉刻）。
  * </p>
+ * <p>
+ * 偏移只由方块状态决定：需要"按下方的方块类型判定"的偏移（如消防栓护柱下沉），
+ * 由方块在放置 / 邻居更新时把判定结果写入自身状态属性，{@code getOffset} 仅按状态读取，
+ * 不得依赖渲染期世界查询（保持接口纯净、渲染热路径零世界依赖）。
+ * </p>
  *
  * @see Directional
  * @see com.chinesecorebuilding.client.model.postProcessing.OffsetBakedModel
