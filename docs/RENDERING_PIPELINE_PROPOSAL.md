@@ -1,6 +1,6 @@
 # 渲染管线技术方案与实施报告
 
-> 状态：反映当前代码实际实现 · 最近更新包含 2026-12-03 长椅端头贴图/物品模型修复记录、2026-12-04 街道块零分配优化记录、2026-12-08 文字渲染热路径缓存优化记录与 2026-12-13 普通方块物品模型五档统一展示记录、2026-12-14 变种批量注册与样式接管修复记录、2026-12-14 碰撞/选择箱形状系统补充记录、2026-12-14 街道块模型自动算形与形状变种回退记录、2026-12-15 消防设施类别与护柱状态自计算偏移记录、2026-12-15 消防栓族判定收敛于 FireHydrantBlock 基类记录（移除 FireHydrantType 接口）
+> 状态：反映当前代码实际实现 · 最近更新包含 2026-12-03 长椅端头贴图/物品模型修复记录、2026-12-04 街道块零分配优化记录、2026-12-08 文字渲染热路径缓存优化记录与 2026-12-13 普通方块物品模型五档统一展示记录、2026-12-14 变种批量注册与样式接管修复记录、2026-12-14 碰撞/选择箱形状系统补充记录、2026-12-14 街道块模型自动算形与形状变种回退记录、2026-12-15 消防设施类别与护柱状态自计算偏移记录、2026-12-15 消防栓族判定收敛于 FireHydrantBlock 基类记录（移除 FireHydrantType 接口）、2026-12-15 Monitor01 右键交互（blockstate 驱动头朝向模型变体切换）记录
 
 ---
 
@@ -12,7 +12,7 @@
 | **最近修订** | 2026-12-15 |
 | **作者** | Alioces &lt;1832321966@qq.com&gt; |
 | **审核人** | Alioces |
-| **文档状态** | 已审核；§3 完成/待完成状态已与 2026-12-14 变种批量注册、街道块模型自动算形同步；§7.6 关键设计决策已补充 2026-12-04 街道块零分配/形状缓存、2026-12-08 文字渲染热路径缓存、2026-12-13 五档统一展示、2026-12-14 纹理变种批量注册、碰撞/选择箱形状系统与形状变种回退、2026-12-15 护柱状态自计算偏移共七决策 |
+| **文档状态** | 已审核；§3 完成/待完成状态已与 2026-12-14 变种批量注册、街道块模型自动算形同步；§7.6 关键设计决策已补充 2026-12-04 街道块零分配/形状缓存、2026-12-08 文字渲染热路径缓存、2026-12-13 五档统一展示、2026-12-14 纹理变种批量注册、碰撞/选择箱形状系统与形状变种回退、2026-12-15 护柱状态自计算偏移共七决策；§7.6 已补充 2026-12-15 `Monitor01Block` 右键交互设计决策（blockstate 驱动头朝向变体切换） |
 
 **修订记录**
 
@@ -28,6 +28,7 @@
 | v1.7 | 2026-12-14 | Alioces | 变种批量注册与样式接管修复：`TextureVariantRegistry` 批量注册 14 个独立变种方块（bench03/04、公交站×5、告示板01×2、盲道×2、utility_pole_ground）+ `BenchVariantModelResolver` 代码构造空 elements 父继承子模型（Series/Shape 枚举单点声明）；`TextureOverrideModelLoader` 静态写入 textureMap（Access Widener）；`resolveBlock` 升级 `stripRightmostSegment()` 双分隔符（`-`/`_`）逐段回退；`ItemDisplayScaleProvider` 双模式父模型回退（先剥尾部数字段再剥 `_` 分段）+ 标准基准优雅降级；§3.1 新增 2026-12-14 修复补充条目 |
 | v1.8 | 2026-12-14 | Alioces | 补充碰撞/选择箱形状系统：§7.6 新增「形状系统（ShapeProvider/ShapeDetail）」设计决策（按块状态缓存、ofModel 自动解析与渲染一致性、碰撞 FULL 保留中空、与渲染期变换顺序一致），§5.9 完成条目同步补充形状接口；详细 API 见 apiWiki §3.13 |
 | v1.9 | 2026-12-14 | Alioces | 街道块模型自动算形与形状变种回退：新建抽象基类 `ModelShapeStreetBlock`（继承 StreetBlock + ShapeProvider/ShapeDetail，内置 ofModel + 全局状态缓存 + rotateY→translate 变换，9 个街道方块继承即一键算形，消除 8 份重复样板）；`BusStopPoleBlock` 脱离 StreetBlock 链独立接入同范式；`ShapeResolver` 新增 `parseFallbackParent` 变种模型回退（剥 SHAPE_SUFFIXES 形状后缀后从长到短截前缀命中基础模型，`modelFileExists`/`knownModelIds` 缓存命中），修复系列变种无碰撞/不可选；`build.gradle` 将 `src/main/generated` 纳入 main 资源目录（数据生成 blockstate 进入运行时 classpath）；§3.1 新增 2026-12-14 修复补充条目，§5.9/§7.6 形状条目同步 |
+| v1.12 | 2026-12-15 | Alioces | `Monitor01Block` 右键交互：实现 `Interactive` 接口（覆写 `getInteraction()` 返回 `BlockInteraction` 处理器），右键经 `Monitor01Head.next()` 循环切换头朝向（center→front→left→right→center），状态仅在服务端写入，模型变体切换完全由 blockstate multipart 在加载期完成、渲染期零世界依赖；§7.6 新增「blockstate 驱动模型变体切换」设计决策 |
 | v1.11 | 2026-12-15 | Alioces | 消防栓族判定收敛到方块类：按 YAGNI 删除接口 `FireHydrantType`，静态方法 `isFireHydrantBelow` 移入消防栓族基类 `FireHydrantBlock`、判定逻辑改为 `instanceof FireHydrantBlock`（覆盖消防栓 / 三通连接器等全部子类）；`FireHydrantBlock` 移除 `implements`，`FireHydrantBollardBlock` / 三通继承链改用 `FireHydrantBlock.isFireHydrantBelow`；§5.11/§7.6 同步 |
 | v1.10 | 2026-12-15 | Alioces | 消防设施类别与护柱状态自计算偏移：`Offset` 明确「偏移只由方块状态决定」约束，不新增世界感知方法——需要按邻居判定的偏移由方块在放置 / 邻居更新阶段把判定结果写入自身状态属性；新增 `FireHydrantType` 消防类别标记接口（Marker + 静态 `isFireHydrantBelow`，为未来玩法预留按类别识别入口）；`SiameseConnectionBlock` 改继承 `FireHydrantBlock` 归入消防类别；`FireHydrantBollardBlock` 新增下沉属性 `SUNK`（`appendProperties` 注册），覆写 `getPlacementState`/`getStateForNeighborUpdate` 自计算：`getOffset(BlockState)` 按状态返回整块下沉偏移（dy=-1）或共享零偏移、`getCollisionShape` 下沉态返回 `VoxelShapes.empty()`（顶部不保留碰撞箱）；`OffsetDecorator` 两管线保持仅调用单状态版本；§3.3 补充状态自计算范式，§5.11/§7.6 同步 |
 
@@ -569,6 +570,7 @@ public class OffsetBakedModel extends DecoratorBakedModel<OffsetDecorator> {
 | **旋转四元数静态常量（2026-12-08）** | 文字 180° 朝向修正统一复用 `FACE_OUTSIDE_ROTATION`（`Quaternionf.rotateY(PI)` 静态实例）。`MatrixStack.multiply` 只读入参，跨行复用安全，消除每行每帧 `new Quaternionf()` |
 | **护柱下沉状态自计算（2026-12-15）** | 部分方块需按邻居方块判定偏移（如消防栓护柱在下方为消防类型方块时整块下沉一格嵌入底座）。为避免修改既有 `Offset#getOffset(BlockState)` 公共签名并保持渲染热路径零世界依赖，采用<b>状态自计算</b>而非世界感知查询：`FireHydrantBollardBlock` 新增布尔状态属性 `SUNK`，判定结果在放置 / 下方邻居更新阶段写入自身状态（`getPlacementState` / `getStateForNeighborUpdate`，通过消防栓族基类静态方法 `FireHydrantBlock.isFireHydrantBelow` 判定下方方块——`instanceof FireHydrantBlock`，覆盖消防栓 / 三通连接器等子类），`getOffset(BlockState)` 仅按状态返回预构建下沉偏移常量（零分配）或共享零偏移，`getCollisionShape` 下沉态返回 `VoxelShapes.empty()`。渲染期不访问世界、不新增接口方法，偏移量完全由 BlockState 决定，天然适配按状态缓存（BakedModel / 形状缓存均按 BlockState 命中） |
 | **形状系统（2026-12-14 补充，2026-12-14 扩展统一基类与变种回退）** | 碰撞/选择箱独立于渲染管线：`ShapeProvider`（`ofPreset`/`ofModel` 静态工厂）提供按状态默认姿态几何，`ShapeDetail` 独立声明碰撞/选择 LOD 档位（默认碰撞 SIMPLE、选择 FULL）。`ShapeResolver` 从 blockstate/模型 JSON 自动解析并与渲染模型天然一致；电话亭（`EmergencyTelephoneBoothBlock`）将碰撞档位置为 FULL 保留中空结构，最终形状按 BlockState 缓存（`OUTLINE/COLLISION_SHAPE_CACHE`），且转换顺序（`rotateY` 后 `translate`）与渲染期 `RotationBakedModel`/`OffsetDecorator` 严格一致。2026-12-14 扩展：抽象基类 `ModelShapeStreetBlock` 统一 9 个街道方块的算形接线（内置 `ofModel` + 全局状态缓存，变换顺序仍为旋转→偏移）；`ShapeResolver` 对无独立模型 JSON 的系列变种按客户端同款的「形状后缀剥离 + 逐段前缀回退」（`parseFallbackParent`）取基础模型几何；`src/main/generated` 纳入资源目录保证 blockstate 可读。详见 apiWiki §3.13 |
+| **blockstate 驱动模型变体切换（2026-12-15，Monitor01）** | `Monitor01Block` 的头朝向模型变体切换不进入渲染期热路径：方块实现 `Interactive`（覆写 `getInteraction()` 返回 `BlockInteraction` 处理器），右键点击时**仅在服务端**把 `HEAD` 枚举属性写为 `Monitor01Head.next()`（center→front→left→right→center 循环），模型变体由 blockstate multipart 在**加载期**完成选择——与长椅连接变体同机制。渲染侧零运行时代码：变体模型在烘焙/加载时静态确定，朝向右旋仍由 `Directional` 渲染期完成，交互与渲染完全解耦 |
 | **BlockEntityDecorator.getPriorityValue() 声明为抽象** | 避免与 BakedModelDecorator 的默认方法继承冲突，由实现类显式委托 |
 | **DecoratorBakedModel 泛型约束** | `D extends BakedModelDecorator<Void>`，确保类型安全 |
 | **渲染器注册机制（2026-10 修复）** | 原 `Renderers.Registry` 枚举 + 类字面量模式因 JLS §12.4.1（类字面量不触发初始化）导致工厂从未注册，已改为 `Renderers.initRenderers()` 直接调用 `BlockEntityRendererRegistry.register()` |

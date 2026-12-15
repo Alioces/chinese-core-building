@@ -12,7 +12,7 @@
 | **最近修订** | 2026-12-15 |
 | **作者** | Alioces &lt;1832321966@qq.com&gt; |
 | **审核人** | Alioces |
-| **文档状态** | 已审核，与现有方块/客户端代码同步；§4.1/§4.4/§6/§7/§9 已补充碰撞箱/选择箱形状系统（`ShapeProvider`/`ShapeDetail`）与街道块统一算形基类（`ModelShapeStreetBlock`）、`ShapeResolver` 变种回退；§4.4 已补充消防栓族与护柱状态自计算下沉条目（消防栓族基类 `FireHydrantBlock` 内聚静态 `isFireHydrantBelow`，原 `FireHydrantType` 接口已移除；`SiameseConnectionBlock` / `FireHydrantBollardBlock`） |
+| **文档状态** | 已审核，与现有方块/客户端代码同步；§4.1/§4.4/§6/§7/§9 已补充碰撞箱/选择箱形状系统（`ShapeProvider`/`ShapeDetail`）与街道块统一算形基类（`ModelShapeStreetBlock`）、`ShapeResolver` 变种回退；§4.4 已补充消防栓族与护柱状态自计算下沉条目（消防栓族基类 `FireHydrantBlock` 内聚静态 `isFireHydrantBelow`，原 `FireHydrantType` 接口已移除；`SiameseConnectionBlock` / `FireHydrantBollardBlock`）；§4.4 已同步 `Monitor01Block` 右键交互（实现 `Interactive`，`getInteraction()` 右键循环切换头朝向，`Monitor01Head.next()` 枚举循环） |
 
 **修订记录**
 
@@ -27,6 +27,7 @@
 | v1.6 | 2026-12-14 | Alioces | 纹理变种批量注册（同几何·异贴图）与样式接管修复：`TextureVariantRegistry.registerAll()` 批量注册 14 个独立变种方块（bench03/04 序号、公交站×5、告示板01×2、盲道×2、`utility_pole_ground`），复用基础方块类 + 静态纹理覆盖构造函数；纹理变量常量与基础模型 JSON 一一对应、覆盖映射单点定义供注册与模型解析同源复用；`BenchVariantModelResolver` 代码构造空 elements 父继承子模型（parent 继承几何、自有 textureMap 承载覆盖）；§7.10 `resolveBlock` 升级 `stripRightmostSegment()` 双分隔符（`-`/`_`）逐段回退，连接变体与变种名分段统一命中；`ItemDisplayScaleProvider.resolveInheritedBaseModelPath` 双模式父模型回退（先剥尾部数字段适配公交站拼接命名，再剥 `_` 分段适配序号命名）+ 标准方块基准优雅降级，杜绝「仅 parent 无 display」残缺状态 |
 | v1.7 | 2026-12-14 | Alioces | 补充碰撞箱/选择箱形状系统：§4.1 接口层次图收录 `ShapeProvider`/`ShapeDetail`；§4.4 现有方块表新增 `EmergencyTelephoneBoothBlock`（ofModel 解析 + 碰撞档位 FULL + 按状态缓存）与 `Monitor01Block`（ShapePreset.HEAD 预设）条目；§6 新增方块流程补充形状接入三选一与按状态缓存步骤；§9 关键文件速查新增 `properties/shape/` 与 `util/shape/` 数据层条目 |
 | v1.8 | 2026-12-14 | Alioces | 街道块模型自动算形与形状变种回退：新增 §4.4 表外说明（`ModelShapeStreetBlock` 统一接线基类，9 个街道方块+公交站柱一键算形，消除 8 份重复样板）；§6 新增方块流程补充「继承统一基类」为接入首选；§7 新增 §7.12 形状变种回退与资源目录陷阱（`ShapeResolver.parseFallbackParent` 服务端同款回退、`src/main/generated` 纳入 main 资源目录的必要性）；§9 新增 `block/street/ModelShapeStreetBlock.java`；`BusStopPoleBlock` 独立接入 ofModel 移除 ShapePreset.POST |
+| v1.11 | 2026-12-15 | Alioces | `Monitor01Block` 新增右键交互：实现 `Interactive` 接口（覆写 `getInteraction()` 返回 `BlockInteraction` 处理器），`Monitor01Head.next()` 枚举循环切换头朝向（center→front→left→right→center），状态仅在服务端写入、模型变体由 blockstate multipart 切换；§4.4 方块表同步 |
 | v1.10 | 2026-12-15 | Alioces | 消防栓族判定收敛到方块类：按 YAGNI 反对过度架构原则删除接口 `FireHydrantType`，`isFireHydrantBelow` 静态方法移入消防栓族基类 `FireHydrantBlock`、判定逻辑改为 `instanceof FireHydrantBlock`（基类与三通连接器等子类自动命中）；`FireHydrantBollardBlock` / 三通继承链改用 `FireHydrantBlock.isFireHydrantBelow`；§4.4/§7.13 同步 |
 | v1.9 | 2026-12-15 | Alioces | 消防设施类别与护柱状态自计算下沉：`Offset` 明确「偏移只由方块状态决定」约束、不新增世界感知方法（两条渲染管线始终仅调用 `getOffset(BlockState)`）；新增 `FireHydrantType` 消防类别标记接口（Marker + 静态 `isFireHydrantBelow`）；`FireHydrantBlock` 实现标记接口，`SiameseConnectionBlock` 改继承 `FireHydrantBlock`；`FireHydrantBollardBlock` 新增下沉属性 `SUNK`、放置/邻居更新阶段自计算写入，`getOffset(BlockState)` 按状态返回整块下沉偏移（dy=-1）与 `getCollisionShape`（下沉态返回空碰撞箱）；§4.4 新增消防相关条目与「邻居依赖偏移 → 状态自计算」表外说明；§7 新增 §7.13 状态自计算范式 |
 
@@ -376,7 +377,7 @@ BlockEntityRenderer 管线通过 `createBlockEntityChain()` 获取完整装饰�
 | `TestSignBlock` | `Directional, Layered, GuiInteractive, BlockEntityProvider, SignTextProvider` | 文字渲染 + GUI 交互（公共文字功能参考实现，`multi_line`） |
 | `StreetBlock` | `Directional, Layered, Offset` | 街道设施方块统一基类（朝向 + CUTOUT + 偏移）。内置面向缓存：`buildFacingOffsetTable` 静态偏移查找表工具 + 按 (ShapePreset, FACING) 缓存的 `FACING_SHAPE_CACHE` 旋转后形状，子类实现零分配偏移 + 零重复形状重建 |
 | `EmergencyTelephoneBoothBlock` | 继承 `StreetBlock` + `ShapeProvider, ShapeDetail` | 应急电话亭：`ShapeProvider.ofModel()` 从 blockstate/模型 JSON 自动解析几何；`getCollisionLod()` 显式覆盖为 `FULL` 保留中空结构（默认 SIMPLE 会抹平门洞镂空）；按 BlockState 缓存 outline/collision 最终体素形状（`OUTLINE_SHAPE_CACHE` / `COLLISION_SHAPE_CACHE`），Y 轴 +6 像素抬升与渲染偏移一致 |
-| `Monitor01Block` | 继承 `StreetBlock` | 监控摄像头：直接以 `ShapePreset.HEAD.toVoxelShape()` 作为碰撞/选择箱（头颅关于 Y 轴对称，各朝向共用），"选得到即碰得到"最轻量接线 |
+| `Monitor01Block` | 继承 `StreetBlock` + `Interactive` | 监控摄像头：直接以 `ShapePreset.HEAD.toVoxelShape()` 作为碰撞/选择箱（头颅关于 Y 轴对称，各朝向共用），"选得到即碰得到"最轻量接线；实现 `Interactive`，`HEAD` 枚举属性（`EnumProperty<Monitor01Head>`）+ `getInteraction()` 右键循环切换头朝向（`Monitor01Head.next()`：center→front→left→right→center），状态仅在服务端写入、模型变体由 blockstate multipart 切换 |
 | `FireHydrantBlock` | 继承 `StreetBlock`（消防栓族基类） | 消防栓基类：内聚静态方法 `isFireHydrantBelow`（`instanceof FireHydrantBlock` 判定，覆盖本类及全部子类），供护柱等玩法按族统一识别 |
 | `SiameseConnectionBlock` | 继承 `FireHydrantBlock` | 消防三通连接器：以 `FireHydrantBlock` 为父类（而非直接继承 StreetBlock），作为其子类自动归入消防栓族，无需任何标记即可作为护柱「下方消防方块」参与偏移判定 |
 | `FireHydrantBollardBlock` | 继承 `FireHydrantBlock` | 消防栓护柱：新增下沉状态属性 `SUNK`，在放置 / 下方邻居更新阶段用 `FireHydrantBlock.isFireHydrantBelow` 自计算并写入状态；`getOffset(BlockState)` 仅按状态返回整块下沉 `{0, -1, 0}` 或共享零偏移、`getCollisionShape` 下沉态返回 `VoxelShapes.empty()`（顶部不保留碰撞箱）；独立放置时零偏移 + 默认碰撞箱。渲染热路径不访问世界 |

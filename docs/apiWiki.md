@@ -12,7 +12,7 @@
 | **最近修订** | 2026-12-15 |
 | **作者** | Alioces &lt;1832321966@qq.com&gt; |
 | **审核人** | Alioces |
-| **文档状态** | 已审核，接口层次与当前代码一致；§2/§3 已补充碰撞箱/选择箱形状能力接口（`ShapeProvider`、`ShapeDetail`）、统一接线基类 `ModelShapeStreetBlock` 与 `ShapeResolver` 变种模型回退；§3.3 Offset 保持纯状态偏移（邻居依赖偏移由方块状态自计算）、§3.14 消防栓族判定收敛于 `FireHydrantBlock`（原 `FireHydrantType` 接口已移除）
+| **文档状态** | 已审核，接口层次与当前代码一致；§2/§3 已补充碰撞箱/选择箱形状能力接口（`ShapeProvider`、`ShapeDetail`）、统一接线基类 `ModelShapeStreetBlock` 与 `ShapeResolver` 变种模型回退；§3.3 Offset 保持纯状态偏移（邻居依赖偏移由方块状态自计算）、§3.14 消防栓族判定收敛于 `FireHydrantBlock`（原 `FireHydrantType` 接口已移除）；§3.13.4 已同步 `Monitor01Block` 右键交互（实现 `Interactive`，`HEAD` 枚举属性 + `getInteraction()` 右键循环切换头朝向，`Monitor01Head.next()` 固定序递进，状态仅在服务端写入）
 
 **修订记录**
 
@@ -27,6 +27,7 @@
 | v1.6 | 2026-12-14 | Alioces | 新增 §4.5 变种批量注册与代码构造子模型（纹理变种）专项讲解：`TextureVariantRegistry`（静态工具类 + registerAll 范式，14 个独立变种方块）、`BenchVariantModelResolver`（Series/Shape 枚举 + 空 elements 父继承子模型）、`TextureOverrideModelLoader`（Access Widener 写入 textureMap）、`ModelPluginRegistry.resolveBlock`（`stripRightmostSegment` 双分隔符逐段回退）、`ItemDisplayScaleProvider`（双模式父模型回退 + 标准基准优雅降级）；命名约定、纹理变量映射、同源覆盖语义全覆盖 |
 | v1.7 | 2026-12-14 | Alioces | 新增 §3.13 形状系统（碰撞/选择箱）完整章节：`ShapeProvider`/`ShapeDetail` 能力接口（§3.13.1 / §3.13.2 接口说明、层级图）与 `util/shape` 数据层（`PixelBox`/`BlockShape`/`ShapePreset`/`ShapeLod`/`ShapeResolver` + 旋转/平移链式变换）；以 `EmergencyTelephoneBoothBlock`（§3.13.3 ofModel 解析 + 显式覆盖碰撞档位 + 按 BlockState 缓存）与 `Monitor01Block`（§3.13.4 ShapePreset.HEAD 预设接入）为实例；§2 接口层次图与典型组合表同步收录形状接口 |
 | v1.8 | 2026-12-14 | Alioces | §3.13 新增 §3.13.6/§3.13.7：统一接线基类 `ModelShapeStreetBlock`（继承 `StreetBlock` + `ShapeProvider`/`ShapeDetail`，内置 `MODEL_SHAPE = ofModel()`、全局 `OUTLINE/COLLISION_SHAPE_CACHE` 与 `rotateY → translate` 变换，9 个街道方块继承即一键算形，消除 8 份重复样板；另 `BusStopPoleBlock` 脱离 StreetBlock 链独立接线，复用同范式并移除 `ShapePreset.POST`）与 `ShapeResolver` 变种模型回退（`parseFallbackParent`：先按 `SHAPE_SUFFIXES` 剥 `-left/-right/-long` 形状后缀、再从长到短截前缀命中「首个存在的基础模型」，与客户端 `BenchVariantModelResolver` 父继承回退语义一致；`modelFileExists` + `knownModelIds` 缓存命中避免重复无效 IO）；§3.13.5 缓存约定表补充 `ModelShapeStreetBlock` 全局状态缓存行；§2 模型自动解析行同步补充基类指向；§4.5 变种章节补充形状回退交叉引用 |
+| v1.11 | 2026-12-15 | Alioces | `Monitor01Block` 新增右键交互：实现 `Interactive` 接口（覆写 `getInteraction()` 返回 `BlockInteraction` 处理器），通过 `Monitor01Head.next()` 枚举循环切换头朝向（center→front→left→right→center），状态更新仅在服务端写入、模型变体切换由 blockstate multipart 完成；§3.13.4 实例同步 |
 | v1.10 | 2026-12-15 | Alioces | 消防栓族判定收敛到方块类：按 YAGNI 反对过度架构原则删除接口 `FireHydrantType`，静态方法 `isFireHydrantBelow` 移入 `FireHydrantBlock`（判定改为 `instanceof FireHydrantBlock`，基类与全部子类如三通连接器自动命中）；`FireHydrantBlock` 移除 `implements` 并内聚判定方法，`FireHydrantBollardBlock` / `SiameseConnectionBlock` 改用 `FireHydrantBlock.isFireHydrantBelow`；§3.3 状态自计算范式与 §3.14 章节同步 |
 | v1.9 | 2026-12-15 | Alioces | §3.3 Offset 明确「偏移只由方块状态决定」约束：不新增世界感知方法，需要按邻居判定的偏移由方块在放置/邻居更新阶段把判定结果写入自身状态属性（状态自计算范式）；新增 §3.14 消防类别标识接口 `FireHydrantType`（Marker + 静态 `isFireHydrantBelow` 下方消防方块判定，`FireHydrantBlock` 实现、`SiameseConnectionBlock` 继承获得标记）；`FireHydrantBollardBlock` 新增下沉属性 `SUNK`、覆写 `getPlacementState`/`getStateForNeighborUpdate` 自计算、`getOffset(BlockState)` 按状态返回整块下沉偏移（dy=-1）与 `getCollisionShape`（下沉态返回 `VoxelShapes.empty()`，顶部不保留碰撞箱） |
 
@@ -836,14 +837,35 @@ public class EmergencyTelephoneBoothBlock extends StreetBlock
 }
 ```
 
-### 3.13.4 实例：Monitor01Block（按预设直接取形）
+### 3.13.4 实例：Monitor01Block（按预设直接取形 + 右键循环切换头朝向）
 
 监控摄像头机身是典型的小体积悬吊形态，直接用语义预设 `HEAD`（头颅形）作为碰撞/选择箱，
 不引入模型解析与 LOD 派生，是最轻量的接线方式：头颅关于 Y 轴对称，不随 `FACING` 变化，
-故各朝向共用同一预设体素形状：
+故各朝向共用同一预设体素形状。
+
+除形状外，`Monitor01Block` 还实现 `Interactive`（方块交互能力，见 §3.6）——通过
+`getInteraction()` 返回的 `BlockInteraction` 处理器，玩家**右键点击即可循环切换头朝向**
+（`center → front → left → right → center`）。头朝向由 `HEAD` 枚举属性 + `Monitor01Head` 枚举承载，
+`Monitor01Head.next()` 返回枚举定义顺序上的下一个朝向并在末尾回到 `CENTER`；
+状态更新仅在服务端写入，模型变体切换由 blockstate multipart 在加载期完成，
+与渲染期旋转（`Directional`）互不干涉：
 
 ```java
-public class Monitor01Block extends StreetBlock {
+public class Monitor01Block extends StreetBlock implements Interactive {
+
+    public static final EnumProperty<Monitor01Head> HEAD =
+            EnumProperty.of("head", Monitor01Head.class);
+
+    public Monitor01Block(Settings settings) {
+        super(settings);
+        setDefaultState(getDefaultState().with(HEAD, Monitor01Head.CENTER));
+    }
+
+    @Override
+    public void appendProperties(StateManager.Builder<Block, BlockState> builder) {
+        super.appendProperties(builder);
+        builder.add(HEAD);
+    }
 
     @Override
     public VoxelShape getOutlineShape(BlockState state, BlockView world,
@@ -855,6 +877,16 @@ public class Monitor01Block extends StreetBlock {
     public VoxelShape getCollisionShape(BlockState state, BlockView world,
             BlockPos pos, ShapeContext context) {
         return ShapePreset.HEAD.toVoxelShape();   // 选得到即碰得到
+    }
+
+    @Override
+    public BlockInteraction getInteraction() {
+        return (state, world, pos, player, hand, hit) -> {
+            if (!world.isClient) {
+                world.setBlockState(pos, state.with(HEAD, state.get(HEAD).next()), Block.NOTIFY_ALL);
+            }
+            return ActionResult.SUCCESS;
+        };
     }
 }
 ```

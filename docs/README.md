@@ -28,6 +28,7 @@
 | v1.7 | 2026-12-14 | Alioces | 新增「碰撞箱 / 选择箱（形状系统）」索引节：`ShapeProvider`/`ShapeDetail` 能力接口与 `ShapePreset`/`ShapeLod`/`ShapeResolver`/`BlockShape`/`PixelBox` 数据层说明、按状态缓存约定，以电话亭（ofModel + FULL 档位）与监控摄像头（HEAD 预设）为案例，链接 apiWiki §3.13；文档索引同步 |
 | v1.8 | 2026-12-14 | Alioces | 形状系统索引节补充：街道设施统一接线基类 `ModelShapeStreetBlock`（继承 StreetBlock + ofModel + 全局状态缓存 + rotateY→translate，9 个街道方块一键算形）、`ShapeResolver` 变种模型回退（`parseFallbackParent`，与客户端父继承回退语义一致，修复系列变种无碰撞/不可选）、`src/main/generated` 经 build.gradle 纳入 main 资源目录（blockstate 进运行时 classpath）；编译说明补 runDatagen 配套约定；文档索引同步 |
 | v1.9 | 2026-12-15 | Alioces | 消防设施类别与护柱状态自计算下沉：`Offset` 明确「偏移只由方块状态决定」约束（不新增接口方法，热路径零世界依赖）；新增 `FireHydrantType` 消防类别标识接口（Marker + 静态 `isFireHydrantBelow`）；`SiameseConnectionBlock` 改继承 `FireHydrantBlock` 归入消防类别；`FireHydrantBollardBlock` 新增下沉属性 `SUNK`，在放置 / 下方邻居更新阶段自计算写入，`getOffset(BlockState)` 按状态返回整块下沉偏移（dy=-1）、`getCollisionShape` 下沉态返回 `VoxelShapes.empty()`（顶部不保留碰撞箱）；文档索引同步 |
+| v1.11 | 2026-12-15 | Alioces | `Monitor01Block` 新增右键交互：实现 `Interactive` 接口（`getInteraction()` 右键循环切换头朝向，`Monitor01Head.next()` 枚举递进 center→front→left→right→center，状态仅在服务端写入、模型变体由 blockstate multipart 切换）；核心接口表补充 `Interactive` 服务端交互行；形状系统 Monitor01 案例说明同步 |
 | v1.10 | 2026-12-15 | Alioces | 消防栓族判定收敛到方块类：按 YAGNI 反对过度架构原则删除接口 `FireHydrantType`，`isFireHydrantBelow` 静态方法移入消防栓基类 `FireHydrantBlock`、判定逻辑改为 `instanceof FireHydrantBlock`（基类与三通连接器等子类自动命中）；`FireHydrantBollardBlock` 改为调用 `FireHydrantBlock.isFireHydrantBelow`；文档索引同步 |
 
 ---
@@ -50,6 +51,7 @@
 | `Layered` | 渲染层声明（CUTOUT/TRANSLUCENT） | `BlockRenderLayerMap` |
 | `SignTextProvider` | 文字层渲染能力 | `TextBakedModel` + `TextBlockRenderer` |
 | `GuiInteractive` | 客户端 GUI 交互 | `GuiScreenRegistry` + `UseBlockCallback` |
+| `Interactive` | 服务端右键交互（`getInteraction()` 处理器 + `blocksDefaultInteraction` 默认行为阻断） | `CustomBlock.onUse` 自动委托（如 `Monitor01Block` 右键循环切换头朝向） |
 | `PlacementBehavior` | 放置后处理挂钩 | `CustomBlock.getPlacementState()` |
 
 ### 消防族判定（基类静态方法）
@@ -123,7 +125,7 @@ src/
 | `ShapeProvider`（能力接口） | 提供当前状态默认姿态几何（`getShape` 返回 `BlockShape`）；静态工厂 `ofPreset`（包装预设）/ `ofModel`（模型自动解析） | 电话亭 `ShapeProvider.ofModel()` |
 | `ShapeDetail`（能力接口） | 独立声明碰撞 / 选择腔 LOD 档位（默认碰撞 SIMPLE、选择 FULL） | 电话亭 `getCollisionLod()` 覆写为 `FULL` |
 | `ModelShapeStreetBlock`（统一接线基类） | 继承 `StreetBlock` + `ShapeProvider`/`ShapeDetail`：内置 `MODEL_SHAPE = ofModel()`、全局 `OUTLINE/COLLISION_SHAPE_CACHE` 与 `toFacingShape`（先 `rotateY` 再按 `getOffset` 平移，与渲染期 Rotation→Offset 顺序一致）；继承即一键算形 | 9 个街道方块（配电箱3、马路牙子、缴费二维码牌、路灯杆、公交站牌、告示板系列、顶棚、顶棚支架、侧栏公告牌）；不经过 StreetBlock 链的 `BusStopPoleBlock` 按同范式独立接线 |
-| `ShapePreset`（数据层） | 11 个语义预设（`AIR`/`FULL_BLOCK`/`SLAB_BOTTOM`/`SLAB_TOP`/`TRAPDOOR_*`/`HEAD`/`WALL`/`FENCE`/`POST` 等），缓存不可变 `BlockShape` | 监控摄像头 `ShapePreset.HEAD.toVoxelShape()` |
+| `ShapePreset`（数据层） | 11 个语义预设（`AIR`/`FULL_BLOCK`/`SLAB_BOTTOM`/`SLAB_TOP`/`TRAPDOOR_*`/`HEAD`/`WALL`/`FENCE`/`POST` 等），缓存不可变 `BlockShape` | 监控摄像头 `ShapePreset.HEAD.toVoxelShape()`（`Monitor01Block` 另实现 `Interactive`，右键经 `getInteraction()` 按 `Monitor01Head.next()` 循环切换头朝向，详见 apiWiki §3.13.4） |
 | `ShapeLod`（数据层） | 三档精度：`FULL` 全频段 / `SIMPLE` 连通合并（≤4 盒）/ `BASE` 整体外接盒 | 碰撞箱默认 SIMPLE、中空结构用 FULL |
 | `ShapeResolver`（数据层） | 从 blockstate/模型 JSON 自动解析几何，按状态缓存（`ofModel()` 底层委托）；**缺模型文件时 `parseFallbackParent` 变种回退**（剥形状后缀 + 逐段前缀命中基础模型，与客户端父继承回退语义一致，修复系列变种无碰撞/不可选） | 电话亭模型自动取形；公交站/告示板系列变种兜底 |
 | `BlockShape` / `PixelBox`（数据层） | 不可变盒集容器 + `rotateX/Y/Z`/`translate` 链式变换 + 预构建 `VoxelShape` 缓存；像素坐标系轴对齐盒 | 电话亭 `rotateY().translate().toVoxelShape()` |
