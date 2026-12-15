@@ -1,17 +1,23 @@
 package com.chinesecorebuilding.block.street;
 
-import com.chinesecorebuilding.block.AbstractLineConnectingBlock;
-import com.chinesecorebuilding.block.properties.RenderLayerType;
-import com.chinesecorebuilding.block.properties.model.Layered;
+import com.chinesecorebuilding.block.properties.BlockInteraction;
+import com.chinesecorebuilding.block.properties.Interactive;
+import com.chinesecorebuilding.block.properties.model.Directional;
+import com.chinesecorebuilding.block.properties.model.LineConnectable;
 import com.chinesecorebuilding.block.properties.model.StatefulTextureProvider;
 import com.chinesecorebuilding.block.properties.shape.ShapeDetail;
 import com.chinesecorebuilding.block.properties.shape.ShapeProvider;
 import com.chinesecorebuilding.util.handler.TextureOverrideHandler;
 import com.chinesecorebuilding.util.handler.TextureOverrideSupport;
 import com.chinesecorebuilding.util.shape.BlockShape;
+import net.minecraft.block.Block;
 import net.minecraft.block.BlockState;
 import net.minecraft.block.ShapeContext;
+import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.state.StateManager;
+import net.minecraft.util.ActionResult;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
 import net.minecraft.util.shape.VoxelShape;
 import net.minecraft.world.BlockView;
 
@@ -20,20 +26,18 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 公交站柱方块（轴向连接型）。
+ * 公交站柱方块（右键交互型）。
  * <p>
- * 公交站的支撑立柱，沿自身朝向左右两侧可相连。
- * 继承 {@link AbstractLineConnectingBlock} 获得朝向（{@code FACING}）与左右连接
- * （{@code LEFT}/{@code RIGHT}）能力，并实现 {@link Layered} 声明 CUTOUT 渲染层
- * 以支持镂空区域。
+ * 公交站的支撑立柱。本系列<b>不再需要自动链接</b>：不继承轴向连接地基类，
+ * 而是直接继承 {@link StreetBlock}（仅获得 {@code FACING} 朝向能力），
+ * 左右连接位 {@code LEFT}/{@code RIGHT} 由玩家<b>空手右键</b>触发写入。
+ * 与 {@link Monitor01Block} 一致，遵循 {@link Interactive} 交互范式：
+ * 服务端写入方块状态，模型变体由 blockstate 加载期 multipart 切换。
+ * </p>
+ * <p>
  * 同时实现 {@link StatefulTextureProvider}，支持静态纹理覆盖：
  * 一个实例对应一个变种（bus_stop_pole / bus_stop_pole01 / bus_stop_pole02），
  * 覆盖映射在模型加载阶段写入纹理表。
- * </p>
- * <p>
- * 与长椅不同，公交站柱没有「两侧都连接」的中间段（{@code @long}）模型变体，
- * 仅存在 {@code @left}/{@code @right} 两种连接变体；连接逻辑由地基类统一提供，
- * 模型差异在资源层（blockstate 只枚举实际存在的变体）体现。
  * </p>
  * <p>
  * 碰撞箱与选择框由模型 JSON 自动计算（接入 {@link ShapeProvider#ofModel()}）：
@@ -44,14 +48,14 @@ import java.util.concurrent.ConcurrentHashMap;
  * 模型几何，与客户端「父继承 + 纹理覆盖」的渲染机制一致。
  * </p>
  *
- * @see AbstractLineConnectingBlock
- * @see Layered
+ * @see StreetBlock
+ * @see Interactive
  * @see StatefulTextureProvider
  * @see ShapeProvider
  * @see ShapeDetail
  */
-public class BusStopPoleBlock extends AbstractLineConnectingBlock
-        implements Layered, StatefulTextureProvider, ShapeProvider, ShapeDetail {
+public class BusStopPoleBlock extends StreetBlock
+        implements Interactive, StatefulTextureProvider, ShapeProvider, ShapeDetail {
 
     /** 模型自动解析形状提供者：从 blockstate / 模型 JSON 解析当前状态的默认姿态几何。 */
     private static final ShapeProvider MODEL_SHAPE = ShapeProvider.ofModel();
@@ -81,6 +85,12 @@ public class BusStopPoleBlock extends AbstractLineConnectingBlock
 
     /**
      * 构造函数（带静态纹理覆盖，用于变种实例），初始化朝向与左右连接状态。
+     * <p>
+     * 父类 {@link StreetBlock} 已初始化 {@code FACING} 朝向；本类在其基础上
+     * 附加左右连接位 {@code LEFT}/{@code RIGHT}（默认均未伸出）。
+     * 不再调用 {@code LineConnectable#initLine}——该接口还含放置时自动探测邻居的
+     * {@code onPlace} 逻辑，本系列已改为纯手动右键交互。
+     * </p>
      *
      * @param settings         方块属性配置（材质、碰撞、硬度等）
      * @param textureOverrides 纹理变量名（不带 # 前缀）到贴图路径的覆盖映射，空映射表示不覆盖
@@ -88,6 +98,25 @@ public class BusStopPoleBlock extends AbstractLineConnectingBlock
     public BusStopPoleBlock(Settings settings, Map<String, String> textureOverrides) {
         super(settings);
         this.textureOverrides = textureOverrides;
+        setDefaultState(getDefaultState()
+                .with(LineConnectable.LEFT, false)
+                .with(LineConnectable.RIGHT, false));
+    }
+
+    /**
+     * 向状态管理器注册左右连接属性。
+     * <p>
+     * 父类 {@link StreetBlock#appendProperties} 已通过 {@link Directional} 注册
+     * {@code FACING}；这里追加注册 {@link LineConnectable#LEFT}/{@link LineConnectable#RIGHT}
+     * 两个布尔连接位（属性名与 blockstate 的 multipart 分支一一对应）。
+     * </p>
+     *
+     * @param builder 状态管理器构建器
+     */
+    @Override
+    public void appendProperties(StateManager.Builder<Block, BlockState> builder) {
+        super.appendProperties(builder);
+        builder.add(LineConnectable.LEFT, LineConnectable.RIGHT);
     }
 
     /**
@@ -98,16 +127,6 @@ public class BusStopPoleBlock extends AbstractLineConnectingBlock
     @Override
     public TextureOverrideHandler getTextureOverrideHandler() {
         return TextureOverrideSupport.staticHandler(textureOverrides);
-    }
-
-    /**
-     * 声明使用 CUTOUT 渲染层，支持镂空区域。
-     *
-     * @return {@link RenderLayerType#CUTOUT}
-     */
-    @Override
-    public RenderLayerType getRenderLayerType() {
-        return RenderLayerType.CUTOUT;
     }
 
     /**
@@ -175,5 +194,79 @@ public class BusStopPoleBlock extends AbstractLineConnectingBlock
      */
     private VoxelShape toFacingShape(BlockShape shape, BlockState state) {
         return shape.rotateY(Math.toDegrees(getRotationAngle(state))).toVoxelShape();
+    }
+
+    /**
+     * 返回空手右键交互处理器，实现支架横杆朝玩家伸出。
+     * <p>
+     * 行为规则：
+     * <ul>
+     *   <li><b>空手右键</b>：计算玩家相对方块的水平方位，判定玩家处于当前朝向的
+     *       左手侧（{@code LEFT}）还是右手侧（{@code RIGHT}），写入对应连接位使
+     *       支架横杆朝玩家方向伸出；若横杆已朝该侧伸出，再次右键收回（回到基础柱）。</li>
+     *   <li><b>手持物品右键</b>：返回 {@link ActionResult#PASS} 放行，允许原版
+     *       放置等默认行为继续执行。</li>
+     * </ul>
+     * 状态更新仅在服务端写入，客户端通过 blockstate 同步模型变体；
+     * 渲染侧零世界依赖，与 {@link Monitor01Block} 交互范式一致。
+     * </p>
+     *
+     * @return 空手右键伸出/收回报支架的交互处理器
+     */
+    @Override
+    public BlockInteraction getInteraction() {
+        return (state, world, pos, player, hand, hit) -> {
+            // 仅空手触发伸出交互；手持物品时放行默认行为（如放置相邻方块）
+            if (!player.getStackInHand(hand).isEmpty()) {
+                return ActionResult.PASS;
+            }
+            if (!world.isClient) {
+                world.setBlockState(pos, extendTowardPlayer(state, player, pos), Block.NOTIFY_ALL);
+            }
+            return ActionResult.SUCCESS;
+        };
+    }
+
+    /**
+     * 依据玩家位置计算支架横杆应伸出的目标方块状态。
+     * <p>
+     * 左右侧的判定沿用 {@link LineConnectable} 的玩家视角语义：
+     * 面向 {@code facing} 站立时，左手侧为 {@code facing.rotateYCounterclockwise()}、
+     * 右手侧为 {@code facing.rotateYClockwise()}（已在全部四个水平朝向上验证：
+     * 写入 {@code LEFT=true}/{@code RIGHT=true} 后，渲染出的横杆世界方向与
+     * {@code leftDirection}/{@code rightDirection} 恰好一致）。
+     * 通过玩家-方块水平向量与左右侧方向的点积比较，选取夹角更小的一侧。
+     * 若该侧已伸出则两个连接位均置 {@code false}（收回），实现「单击伸出 / 同侧再击收回」。
+     * </p>
+     *
+     * @param state  当前方块状态（须含 FACING 与左右连接位）
+     * @param player 交互玩家
+     * @param pos    方块位置
+     * @return 更新左右连接位后的方块状态
+     */
+    private static BlockState extendTowardPlayer(BlockState state, PlayerEntity player, BlockPos pos) {
+        Direction facing = state.get(Directional.FACING);
+        // 玩家相对方块中心的水平向量（忽略竖直分量）
+        double dx = player.getX() - (pos.getX() + 0.5);
+        double dz = player.getZ() - (pos.getZ() + 0.5);
+
+        // 面向朝向站立时的左手侧 / 右手侧世界方向
+        Direction left = facing.rotateYCounterclockwise();
+        Direction right = facing.rotateYClockwise();
+
+        // 用点积投影比较：玩家方向与左/右方向夹角更小者投影更大，取该侧伸出
+        boolean extendLeft = dx * left.getOffsetX() + dz * left.getOffsetZ()
+                >= dx * right.getOffsetX() + dz * right.getOffsetZ();
+
+        boolean alreadyExtended = extendLeft
+                ? state.get(LineConnectable.LEFT)
+                : state.get(LineConnectable.RIGHT);
+        if (alreadyExtended) {
+            // 同侧再击：收回支架，回到独立基础柱
+            return state.with(LineConnectable.LEFT, false).with(LineConnectable.RIGHT, false);
+        }
+        return extendLeft
+                ? state.with(LineConnectable.LEFT, true).with(LineConnectable.RIGHT, false)
+                : state.with(LineConnectable.LEFT, false).with(LineConnectable.RIGHT, true);
     }
 }

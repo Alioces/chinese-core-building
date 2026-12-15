@@ -50,13 +50,16 @@ public class BusStopSignBlock extends ModelShapeStreetBlock
     private static final double DEFAULT_TEXT_Y = 0.7;
 
     /**
-     * 默认文字位置 Z 分量（方块局部坐标，略外露）。
+     * 默认文字位置 Z 分量（方块局部坐标，贴合站牌版面）。
      * <p>
+     * z 值限定为 0.3：公交站牌文字应贴合板面所在深度，避免文字悬在方块
+     * 外侧（默认文字的 x/y 分量不做限定，仍按 {@link #getDefaultLinePosition}
+     * 的既有基准堆叠）。
      * <b>注意</b>：位置属于方块专属几何布局，不纳入全局样式预设
      * {@link TextStylePreset}；颜色、缩放、发光的默认值统一委托该预设。
      * </p>
      */
-    private static final double DEFAULT_TEXT_Z = 1.01;
+    private static final double DEFAULT_TEXT_Z = 0.3;
 
     /**
      * 构造函数。
@@ -88,10 +91,11 @@ public class BusStopSignBlock extends ModelShapeStreetBlock
     }
 
     /**
-     * 计算默认行位置：以方块专属基准 (0.5, 0.7, 1.01) 为起点，
+     * 计算默认行位置：以方块专属基准 (0.5, 0.7, 0.3) 为起点，
      * 多行时按 {@link TextStylePreset#LINE_SPACING} 逐行向下堆叠。
      * <p>
      * 位置属于方块专属几何布局，不纳入全局样式预设；颜色、缩放、发光委托预设。
+     * z 分量限定为 {@link #DEFAULT_TEXT_Z}（0.3），x/y 不做限定。
      * </p>
      *
      * @param state 方块状态（本类默认位置不依赖状态属性）

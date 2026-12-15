@@ -12,12 +12,13 @@
 | **最近修订** | 2026-12-15 |
 | **作者** | Alioces &lt;1832321966@qq.com&gt; |
 | **审核人** | Alioces |
-| **文档状态** | 已审核，接口层次与当前代码一致；§2/§3 已补充碰撞箱/选择箱形状能力接口（`ShapeProvider`、`ShapeDetail`）、统一接线基类 `ModelShapeStreetBlock` 与 `ShapeResolver` 变种模型回退；§3.3 Offset 保持纯状态偏移（邻居依赖偏移由方块状态自计算）、§3.14 消防栓族判定收敛于 `FireHydrantBlock`（原 `FireHydrantType` 接口已移除）；§3.13.4 已同步 `Monitor01Block` 右键交互（实现 `Interactive`，`HEAD` 枚举属性 + `getInteraction()` 右键循环切换头朝向，`Monitor01Head.next()` 固定序递进，状态仅在服务端写入）
+| **文档状态** | 已审核，接口层次与当前代码一致；§2/§3 已补充碰撞箱/选择箱形状能力接口（`ShapeProvider`、`ShapeDetail`）、统一接线基类 `ModelShapeStreetBlock` 与 `ShapeResolver` 变种模型回退；§3.3 Offset 保持纯状态偏移（邻居依赖偏移由方块状态自计算）、§3.14 消防栓族判定收敛于 `FireHydrantBlock`（原 `FireHydrantType` 接口已移除）；§3.13.4 已同步 `Monitor01Block` 右键交互（实现 `Interactive`，`HEAD` 枚举属性 + `getInteraction()` 右键循环切换头朝向，`Monitor01Head.next()` 固定序递进，状态仅在服务端写入）；§3.10/§3.13.6/§2 已同步 `BusStopPoleBlock` 空手右键交互（不再自动连接，继承 `StreetBlock` + 实现 `Interactive`，按玩家方位写入 `LEFT`/`RIGHT`，同侧再击收回；仅复用 `LineConnectable.LEFT`/`RIGHT` 常量与 blockstate 映射）
 
 **修订记录**
 
 | 版本 | 日期 | 修订人 | 摘要 |
 |:----:|------|--------|------|
+| v1.12 | 2026-12-15 | Alioces | `BusStopPoleBlock` 停止自动邻居连接改为空手右键交互：不再继承 `AbstractLineConnectingBlock` / 实现 `LineConnectable`，改继承 `StreetBlock` + 实现 `Interactive`（`getInteraction()` 按玩家相对方块的水平方位点积写入 `LEFT`/`RIGHT`，同侧再击收回，手持物品返回 `PASS`）；仅复用 `LineConnectable.LEFT`/`RIGHT` 属性常量与 blockstate left/right 映射约定（`left=true→-right`、`right=true→-left`）；§2 典型组合表、§3.10、§3.13.6 末同步 |
 | v1.0 | 2026-10-29 | Alioces | 初始编写 |
 | v1.1 | 2026-12-02 | Alioces | 补全接口层次图（烘焙链/连接/轴向接口）；新增 §4 模型烘焙链能力接口汇总 |
 | v1.2 | 2026-12-03 | Alioces | 同步长椅系列纹理变量约定（bench01 left/right 端头共享独立端头贴图、long 复用主系列贴图）；补充 `StatefulTextureProvider` 覆盖映射与物品模型统一数据生成状态 |
@@ -282,7 +283,8 @@ classDiagram
 | 纯文字显示方块 | `Directional` + `Offset` + `Layered` + `BlockEntityProvider` + `SignTextProvider` + `GuiInteractive` |
 | 可交互编辑的文字方块 | `GuiInteractive` + `SignTextProvider` + `BlockEntityProvider` |
 | 需要权限控制的编辑方块 | `GuiInteractive`（覆盖 `canOpenGui` 添加权限检查） |
-| 轴向（左右）连接方块（长椅/公交站柱） | `LineConnectable`（继承 `Directional`）+ `Layered`，服务端继承 `AbstractLineConnectingBlock`，blockstate 配 multipart 变体模型 |
+| 轴向（左右）连接方块（长椅） | `LineConnectable`（继承 `Directional`）+ `Layered`，服务端继承 `AbstractLineConnectingBlock`，blockstate 配 multipart 变体模型 |
+| 空手右键伸出左右支架（公交站柱） | `Interactive`（继承 `StreetBlock` 后的 `BusStopPoleBlock`），`getInteraction()` 按玩家相对方位写入 `LEFT`/`RIGHT`（同侧再击收回），blockstate 沿用 left/right 映射配 multipart 变体模型 |
 | 四方向连接方块（栅栏类） | `Connectable`（继承 `PlacementBehavior`），服务端继承 `AbstractConnectingBlock`，blockstate 配 multipart 变体模型 |
 | 碰撞/选择箱按预设取形 | 实现 `ShapeProvider`（`ofPreset` 静态工厂）或直接调用 `ShapePreset` 的 `toVoxelShape()`（如 `Monitor01Block` 共用 `ShapePreset.HEAD`） |
 | 碰撞/选择箱按模型自动解析 | 实现 `ShapeProvider`（`ofModel()` 静态工厂，走 `ShapeResolver` 从 blockstate/模型 JSON 聚合几何）；街道设施方块可直接继承 `ModelShapeStreetBlock` 一键接入（见 §3.13.6） |
@@ -618,11 +620,11 @@ flowchart TD
 
 | 项目 | 说明 |
 |------|------|
-| **用途** | 轴向连接能力：以玩家视角为准，将连接方向定义为**左右两侧**，用于长椅、公交站柱等单轴延伸型方块 |
+| **用途** | 轴向连接能力：以玩家视角为准，将连接方向定义为**左右两侧**，用于长椅等单轴延伸型方块（公交站柱已改为 `Interactive` 空手右键伸出，仅复用 `LEFT`/`RIGHT` 属性常量与 blockstate 映射，见 §3.13.6 末） |
 | **位置** | `model` 包 |
 | **继承关系** | `LineConnectable extends Directional`，天然具备 4 方向朝向能力 |
 | **消费方** | `AbstractLineConnectingBlock`（服务端连接状态计算）+ blockstate multipart 变体模型（加载期模型选择） |
-| **典型实现** | 长椅系列 `BenchBlock` / `Bench02Block` / `Bench03Block`、公交站柱 `BusStopPoleBlock` |
+| **典型实现** | 长椅系列 `BenchBlock` / `Bench02Block` / `Bench03Block`（公交站柱 `BusStopPoleBlock` 不再自动连接，改为实现 `Interactive`，仅复用 `LEFT`/`RIGHT` 常量与 blockstate 映射约定） |
 
 **方向映射约定**（以玩家视角为准）：
 
@@ -948,10 +950,12 @@ public abstract class ModelShapeStreetBlock extends StreetBlock implements Shape
 （告示板系列）、`BusStopRoofBlock`（顶棚）、`BusStopRoofBracketBlock`（顶棚支架系列）。
 子类按需覆写 `getOffset`（如路灯杆、顶棚、支架的朝向偏移）与 `getCollisionLod()`（如中空结构保留 `FULL`）。
 
-**不经过 `StreetBlock` 的独立接线**：连接链基类 `AbstractLineConnectingBlock` 的
-`BusStopPoleBlock`（公交站柱）不走上述基类，单独实现 `ShapeProvider` + `ShapeDetail` 并复用同一范式
+**未走统一接线基类的独立接线**：`BusStopPoleBlock`（公交站柱，继承 `StreetBlock` 而非
+`ModelShapeStreetBlock`）单独实现 `ShapeProvider` + `ShapeDetail` 并复用同一范式
 （`MODEL_SHAPE = ShapeProvider.ofModel()` + 全局 `OUTLINE/COLLISION_SHAPE_CACHE`），
 `toFacingShape` 仅按朝向旋转（无偏移），并移除原 `ShapePreset.POST` 硬编码。
+按其 `Interactive` 交互语义（沿用 `LEFT`/`RIGHT` 属性与 blockstate 映射），`left=true` 渲染
+`-right` 模型、`right=true` 渲染 `-left` 模型，见 §3.10 末。
 
 ### 3.13.7 变种模型缺失的父模型回退（ShapeResolver）
 

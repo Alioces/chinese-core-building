@@ -12,12 +12,13 @@
 | **最近修订** | 2026-12-15 |
 | **作者** | Alioces &lt;1832321966@qq.com&gt; |
 | **审核人** | Alioces |
-| **文档状态** | 已审核，与当前代码同步 |
+| **文档状态** | 已审核，与当前代码同步；核心接口表已同步 `BusStopPoleBlock` 空手右键交互与形状接入说明 |
 
 **修订记录**
 
 | 版本 | 日期 | 修订人 | 摘要 |
 |:----:|------|--------|------|
+| v1.12 | 2026-12-15 | Alioces | `BusStopPoleBlock` 停止自动邻居连接改为空手右键交互：继承 `StreetBlock`、实现 `Interactive`（`getInteraction()` 按玩家相对方块的水平方位写入 `LEFT`/`RIGHT`，同侧再击收回，手持物品返回 `PASS`），模型变体由 blockstate multipart 切换；`LineConnectable` 行注明公交站柱改为交互伸出（仅复用 `LEFT`/`RIGHT` 属性与 blockstate 映射）；形状系统行更新独立接线案例为继承 StreetBlock 后手动接入 |
 | v1.0 | 2026-10-29 | Alioces | 初始编写 |
 | v1.1 | 2026-12-02 | Alioces | 补全连接能力接口、烘焙链能力接口清单；编译命令同步为 JDK 21 |
 | v1.2 | 2026-12-03 | Alioces | 长椅系列：bench01 端头贴图约定（左右镜像共用端头贴图）；26 个木材变种物品模型统一走数据生成；编译说明同步为 JDK 21+ |
@@ -51,7 +52,7 @@
 | `Layered` | 渲染层声明（CUTOUT/TRANSLUCENT） | `BlockRenderLayerMap` |
 | `SignTextProvider` | 文字层渲染能力 | `TextBakedModel` + `TextBlockRenderer` |
 | `GuiInteractive` | 客户端 GUI 交互 | `GuiScreenRegistry` + `UseBlockCallback` |
-| `Interactive` | 服务端右键交互（`getInteraction()` 处理器 + `blocksDefaultInteraction` 默认行为阻断） | `CustomBlock.onUse` 自动委托（如 `Monitor01Block` 右键循环切换头朝向） |
+| `Interactive` | 服务端右键交互（`getInteraction()` 处理器 + `blocksDefaultInteraction` 默认行为阻断） | `CustomBlock.onUse` 自动委托（如 `Monitor01Block` 右键循环切换头朝向、`BusStopPoleBlock` 空手右键伸出左右支架） |
 | `PlacementBehavior` | 放置后处理挂钩 | `CustomBlock.getPlacementState()` |
 
 ### 消防族判定（基类静态方法）
@@ -64,7 +65,7 @@
 
 | 接口 | 能力 | 消费方 |
 |------|------|--------|
-| `LineConnectable` | 轴向（左右）动态连接（长椅/公交站柱等） | `AbstractLineConnectingBlock` + blockstate multipart 变体模型 |
+| `LineConnectable` | 轴向（左右）动态连接（长椅等；公交站柱已改 `Interactive` 空手右键伸出，仅复用 `LEFT`/`RIGHT` 属性与 blockstate 映射） | `AbstractLineConnectingBlock` + blockstate multipart 变体模型 |
 | `Connectable` | 四方向栅栏式动态连接 | `AbstractConnectingBlock` + blockstate multipart 变体模型 |
 
 ### 模型烘焙链能力接口（Block BakedModel 附加数据）
@@ -124,7 +125,7 @@ src/
 |------|------|------|
 | `ShapeProvider`（能力接口） | 提供当前状态默认姿态几何（`getShape` 返回 `BlockShape`）；静态工厂 `ofPreset`（包装预设）/ `ofModel`（模型自动解析） | 电话亭 `ShapeProvider.ofModel()` |
 | `ShapeDetail`（能力接口） | 独立声明碰撞 / 选择腔 LOD 档位（默认碰撞 SIMPLE、选择 FULL） | 电话亭 `getCollisionLod()` 覆写为 `FULL` |
-| `ModelShapeStreetBlock`（统一接线基类） | 继承 `StreetBlock` + `ShapeProvider`/`ShapeDetail`：内置 `MODEL_SHAPE = ofModel()`、全局 `OUTLINE/COLLISION_SHAPE_CACHE` 与 `toFacingShape`（先 `rotateY` 再按 `getOffset` 平移，与渲染期 Rotation→Offset 顺序一致）；继承即一键算形 | 9 个街道方块（配电箱3、马路牙子、缴费二维码牌、路灯杆、公交站牌、告示板系列、顶棚、顶棚支架、侧栏公告牌）；不经过 StreetBlock 链的 `BusStopPoleBlock` 按同范式独立接线 |
+| `ModelShapeStreetBlock`（统一接线基类） | 继承 `StreetBlock` + `ShapeProvider`/`ShapeDetail`：内置 `MODEL_SHAPE = ofModel()`、全局 `OUTLINE/COLLISION_SHAPE_CACHE` 与 `toFacingShape`（先 `rotateY` 再按 `getOffset` 平移，与渲染期 Rotation→Offset 顺序一致）；继承即一键算形 | 9 个街道方块（配电箱3、马路牙子、缴费二维码牌、路灯杆、公交站牌、告示板系列、顶棚、顶棚支架、侧栏公告牌）；同范式独立接线可参考 `BusStopPoleBlock`（继承 `StreetBlock` 后手动实现 `ShapeProvider`/`ShapeDetail`） |
 | `ShapePreset`（数据层） | 11 个语义预设（`AIR`/`FULL_BLOCK`/`SLAB_BOTTOM`/`SLAB_TOP`/`TRAPDOOR_*`/`HEAD`/`WALL`/`FENCE`/`POST` 等），缓存不可变 `BlockShape` | 监控摄像头 `ShapePreset.HEAD.toVoxelShape()`（`Monitor01Block` 另实现 `Interactive`，右键经 `getInteraction()` 按 `Monitor01Head.next()` 循环切换头朝向，详见 apiWiki §3.13.4） |
 | `ShapeLod`（数据层） | 三档精度：`FULL` 全频段 / `SIMPLE` 连通合并（≤4 盒）/ `BASE` 整体外接盒 | 碰撞箱默认 SIMPLE、中空结构用 FULL |
 | `ShapeResolver`（数据层） | 从 blockstate/模型 JSON 自动解析几何，按状态缓存（`ofModel()` 底层委托）；**缺模型文件时 `parseFallbackParent` 变种回退**（剥形状后缀 + 逐段前缀命中基础模型，与客户端父继承回退语义一致，修复系列变种无碰撞/不可选） | 电话亭模型自动取形；公交站/告示板系列变种兜底 |

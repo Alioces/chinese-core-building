@@ -12,12 +12,13 @@
 | **最近修订** | 2026-12-15 |
 | **作者** | Alioces &lt;1832321966@qq.com&gt; |
 | **审核人** | Alioces |
-| **文档状态** | 已审核，与现有方块/客户端代码同步；§4.1/§4.4/§6/§7/§9 已补充碰撞箱/选择箱形状系统（`ShapeProvider`/`ShapeDetail`）与街道块统一算形基类（`ModelShapeStreetBlock`）、`ShapeResolver` 变种回退；§4.4 已补充消防栓族与护柱状态自计算下沉条目（消防栓族基类 `FireHydrantBlock` 内聚静态 `isFireHydrantBelow`，原 `FireHydrantType` 接口已移除；`SiameseConnectionBlock` / `FireHydrantBollardBlock`）；§4.4 已同步 `Monitor01Block` 右键交互（实现 `Interactive`，`getInteraction()` 右键循环切换头朝向，`Monitor01Head.next()` 枚举循环） |
+| **文档状态** | 已审核，与现有方块/客户端代码同步；§4.1/§4.4/§6/§7/§9 已补充碰撞箱/选择箱形状系统（`ShapeProvider`/`ShapeDetail`）与街道块统一算形基类（`ModelShapeStreetBlock`）、`ShapeResolver` 变种回退；§4.4 已补充消防栓族与护柱状态自计算下沉条目（消防栓族基类 `FireHydrantBlock` 内聚静态 `isFireHydrantBelow`，原 `FireHydrantType` 接口已移除；`SiameseConnectionBlock` / `FireHydrantBollardBlock`）；§4.4 已同步 `Monitor01Block` 右键交互（实现 `Interactive`，`getInteraction()` 右键循环切换头朝向，`Monitor01Head.next()` 枚举循环）；§4.4 已同步 `BusStopPoleBlock` 空手右键交互（继承 `StreetBlock`、不再自动邻居连接，`getInteraction()` 按玩家方位写入 `LEFT`/`RIGHT`，同侧再击收回） |
 
 **修订记录**
 
 | 版本 | 日期 | 修订人 | 摘要 |
 |:----:|------|--------|------|
+| v1.12 | 2026-12-15 | Alioces | `BusStopPoleBlock` 停止自动邻居连接改为空手右键交互：继承 `StreetBlock`（原继承 `AbstractLineConnectingBlock`），实现 `Interactive`（`getInteraction()` 按玩家相对方位点积写入 `LEFT`/`RIGHT`，同侧再击收回，手持物品返回 `PASS`）；blockstate left/right 映射约定不变；§4.4 方块表与 §6 形状接入说明同步 |
 | v1.0 | 2026-10-31 | Alioces | 初始编写 |
 | v1.1 | 2026-12-02 | Alioces | 修正 JDK 说明（17→21 统一）；更新长椅系列连接/贴图修复状态；补充 blockstate left/right 映射约定；补充 §7.10 模型标识解析陷阱 |
 | v1.2 | 2026-12-03 | Alioces | 长椅系列：bench01 right 端头改用独立端头贴图（左右端头几何镜像共用贴图）；26 个木材变种物品模型删除手写 JSON 改由数据生成统一输出（ItemDisplayScaleProvider 自动缩放，父模型回退兼容 dark_oak/pale_oak 双下划线命名） |
@@ -383,7 +384,7 @@ BlockEntityRenderer 管线通过 `createBlockEntityChain()` 获取完整装饰�
 | `FireHydrantBollardBlock` | 继承 `FireHydrantBlock` | 消防栓护柱：新增下沉状态属性 `SUNK`，在放置 / 下方邻居更新阶段用 `FireHydrantBlock.isFireHydrantBelow` 自计算并写入状态；`getOffset(BlockState)` 仅按状态返回整块下沉 `{0, -1, 0}` 或共享零偏移、`getCollisionShape` 下沉态返回 `VoxelShapes.empty()`（顶部不保留碰撞箱）；独立放置时零偏移 + 默认碰撞箱。渲染热路径不访问世界 |
 | `ModelShapeStreetBlock` | 抽象基类，继承 `StreetBlock` + `ShapeProvider, ShapeDetail` | 街道设施「模型自动算形」统一接线基类：内置 `MODEL_SHAPE = ofModel()`、全局 `OUTLINE/COLLISION_SHAPE_CACHE`（ConcurrentHashMap，BlockState 含方块引用天然隔离）与 `toFacingShape`（先 `rotateY` 再按 `getOffset` 格→16 像素 `translate`，与渲染期 Rotation→Offset 顺序严格一致）；子类继承即一键算形，详见 §6「接入方式」 |
 | `BenchBlock` | 继承 `AbstractLineConnectingBlock` + `Layered` | 轴向左右连接长椅。`bench01`/`bench02`/`bench03` 三个 ID 共享本类，模型变体经 blockstate multipart 选择。blockstate 映射约定：`left=true → *-right`、`right=true → *-left`（几何左右与玩家语义互换，详见 §7.10） |
-| `BusStopPoleBlock` | 继承 `AbstractLineConnectingBlock` + `Layered` + `ShapeProvider, ShapeDetail` | 公交站柱：左右轴向动态连接，blockstate 沿用同一 left/right 映射约定；不经过 StreetBlock 链，单独接入 `ofModel()` 自动算形（全局状态缓存 + 按朝向旋转，无偏移），移除原 `ShapePreset.POST` 硬编码 |
+| `BusStopPoleBlock` | 继承 `StreetBlock` + `Interactive` + `ShapeProvider, ShapeDetail` | 公交站柱：不再自动邻居连接，改为空手右键交互——`getInteraction()` 返回 `BlockInteraction`，服务端按玩家相对方块的水平方位写入 `LEFT`/`RIGHT`（点积比较左/右手侧方向，同侧再击收回），支架横杆朝向玩家伸出；手持物品时返回 `PASS` 放行放置。blockstate 沿用同一 left/right 映射约定；继承 `StreetBlock` 但未走 `ModelShapeStreetBlock`，手动接入 `ofModel()` 自动算形（全局状态缓存 + 按朝向旋转，无偏移），移除原 `ShapePreset.POST` 硬编码 |
 | `Bench04Block` | 继承 `StreetBlock` | 独立长椅（无连接能力），对应 `bench04` |
 | `BusStopNoticeBoardBlock` | 继承 `ModelShapeStreetBlock` | 公交站公告牌（模型自动算形） |
 | `BusStopRoofBlock` | 继承 `ModelShapeStreetBlock` | 公交站顶棚（模型自动算形，覆写 `getOffset` 对齐渲染偏移） |
@@ -588,9 +589,10 @@ Phase 4 (P3) MultiBlock
           自带 ShapeProvider.ofModel() + 全局 OUTLINE/COLLISION_SHAPE_CACHE +
           先 rotateY 后按 getOffset 平移的 toFacingShape，继承即一键算形；
           按需覆写 getOffset（渲染偏移/旋转补偿对齐）与 getCollisionLod()（中空保留 FULL）
-      ★ 不经过 StreetBlock 链的方块（如连接链 AbstractLineConnectingBlock）：
+      ★ 不经过 ModelShapeStreetBlock 的方块：
           手动实现 ShapeProvider + ShapeDetail，复用「ofModel + 全局状态缓存 + 按朝向旋转」
-          范式（参考 BusStopPoleBlock）
+          范式（参考 BusStopPoleBlock：继承 StreetBlock 但手动接线；连接链 AbstractLineConnectingBlock
+          不经过 StreetBlock 链，走同一手动范式）
       a. 轻量预设：直接调用 ShapePreset 模板，
            getOutlineShape / getCollisionShape 返回 ShapePreset.XXX.toVoxelShape()
            （如 Monitor01Block 共用 ShapePreset.HEAD）
@@ -752,6 +754,8 @@ private static Block lookupBlock(String namespace, String blockPath) {
 `left=true → <base>-right` 模型、`right=true → <base>-left` 模型。
 该映射与直觉相反是因为模型几何以 NORTH 朝向的 X 轴正负定义左右扶手，
 而 blockstate 的 `left`/`right` 是面向玩家语义，multipart 选择时需交换。
+`BusStopPoleBlock` 虽不实现 `LineConnectable`，仍复用同一 `LEFT`/`RIGHT` 属性与映射约定
+（空手右键按玩家方位写入，见 §4.4 方块表）。
 
 ### 7.11 纹理变种批量注册（同几何·异贴图）🆕（2026-12-14）
 
