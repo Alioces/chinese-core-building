@@ -2,6 +2,7 @@ package com.chinesecorebuilding.group;
 
 import com.chinesecorebuilding.block.ChineseCoreBuildingBlocks;
 import com.chinesecorebuilding.block.street.BenchWoodVariant;
+import com.chinesecorebuilding.block.street.StreetGuardrailBlocks;
 import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
 import net.minecraft.item.ItemGroup;
 import net.minecraft.item.ItemStack;
@@ -196,6 +197,35 @@ public class ChineseCoreBuildingGroups {
                         entries.add(ChineseCoreBuildingBlocks.traffic_pole_base01.asItem());
                         entries.add(ChineseCoreBuildingBlocks.traffic_pole_horizontal01.asItem());
                         entries.add(ChineseCoreBuildingBlocks.traffic_pole_horizontal02.asItem());
+
+                        // 街道护栏批次（Register-Resource 导入）：护栏类
+                        entries.add(StreetGuardrailBlocks.cavalry.asItem());
+                        entries.add(StreetGuardrailBlocks.cavalry_yellow.asItem());
+                        entries.add(StreetGuardrailBlocks.city_guardrail01.asItem());
+                        entries.add(StreetGuardrailBlocks.city_guardrail02.asItem());
+                        entries.add(StreetGuardrailBlocks.city_guardrail02_white.asItem());
+                        entries.add(StreetGuardrailBlocks.city_guardrail03.asItem());
+                        entries.add(StreetGuardrailBlocks.city_guardrail03_cinerous.asItem());
+                        entries.add(StreetGuardrailBlocks.construction_fence.asItem());
+                        entries.add(StreetGuardrailBlocks.knife_rest.asItem());
+                        // 街道护栏批次：路障类
+                        entries.add(StreetGuardrailBlocks.barricade01.asItem());
+                        entries.add(StreetGuardrailBlocks.barricade02.asItem());
+                        entries.add(StreetGuardrailBlocks.barricade03.asItem());
+                        entries.add(StreetGuardrailBlocks.crash_barrel.asItem());
+                        entries.add(StreetGuardrailBlocks.steel_pipe_car_stopper.asItem());
+                        entries.add(StreetGuardrailBlocks.steel_pipe_car_stopper_yellow.asItem());
+                        // 街道护栏批次：隔离设施类
+                        entries.add(StreetGuardrailBlocks.crossing_piles.asItem());
+                        entries.add(StreetGuardrailBlocks.water_safety_barriers.asItem());
+                        entries.add(StreetGuardrailBlocks.water_safety_barriers_yellow.asItem());
+                        // 街道护栏批次：其他街道设施
+                        entries.add(StreetGuardrailBlocks.stone_stump.asItem());
+                        entries.add(StreetGuardrailBlocks.stone_stump_02.asItem());
+                        entries.add(StreetGuardrailBlocks.signboard.asItem());
+                        entries.add(StreetGuardrailBlocks.signboard_yellow.asItem());
+                        entries.add(StreetGuardrailBlocks.speed_bumps.asItem());
+                        entries.add(StreetGuardrailBlocks.parking_check.asItem());
                     })
                     .build()
     );

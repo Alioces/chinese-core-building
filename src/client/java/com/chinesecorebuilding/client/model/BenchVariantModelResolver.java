@@ -112,7 +112,15 @@ public final class BenchVariantModelResolver {
         NOTICE_BOARD_01("notice_board_01", "_", Collections.unmodifiableList(Arrays.asList("1", "2")), List.of(Shape.MAIN), TextureVariantRegistry::noticeBoard01Overrides),
         TACTILE_PAVING_TILE01("tactile_paving_tile01", "_", List.of("yellow"), List.of(Shape.MAIN), variant -> TextureVariantRegistry.tactilePaving01YellowOverrides()),
         TACTILE_PAVING_TILE02("tactile_paving_tile02", "_", List.of("2"), List.of(Shape.MAIN), variant -> TextureVariantRegistry.tactilePaving02Overrides()),
-        UTILITY_POLE("utility_pole", "_", List.of("ground"), List.of(Shape.MAIN), variant -> TextureVariantRegistry.utilityPoleGroundOverrides());
+        UTILITY_POLE("utility_pole", "_", List.of("ground"), List.of(Shape.MAIN), variant -> TextureVariantRegistry.utilityPoleGroundOverrides()),
+        // ===== 街道护栏批次（区块 街道(护栏) 导入） =====
+        CAVALRY("cavalry", "_", List.of("yellow"), List.of(Shape.MAIN), variant -> TextureVariantRegistry.cavalryYellowOverrides()),
+        CITY_GUARDRAIL02("city_guardrail02", "_", List.of("white"), List.of(Shape.MAIN), variant -> TextureVariantRegistry.cityGuardrail02WhiteOverrides()),
+        CITY_GUARDRAIL03("city_guardrail03", "_", List.of("cinerous"), List.of(Shape.MAIN), variant -> TextureVariantRegistry.cityGuardrail03CinerousOverrides()),
+        STEEL_PIPE_CAR_STOPPER("steel_pipe_car_stopper", "_", List.of("yellow"), List.of(Shape.MAIN), variant -> TextureVariantRegistry.steelPipeCarStopperYellowOverrides()),
+        WATER_SAFETY_BARRIERS("water_safety_barriers", "_", List.of("yellow"), List.of(Shape.MAIN), variant -> TextureVariantRegistry.waterSafetyBarriersYellowOverrides()),
+        STONE_STUMP("stone_stump", "_", List.of("02"), List.of(Shape.MAIN), variant -> TextureVariantRegistry.stoneStump02Overrides()),
+        SIGNBOARD("signboard", "_", List.of("yellow"), List.of(Shape.MAIN), variant -> TextureVariantRegistry.signboardYellowOverrides());
 
         /** 系列基础模型名（同时是模型 ID 前缀与父模型名）。 */
         private final String baseName;

@@ -361,5 +361,7 @@ public class ChineseCoreBuildingBlocks {
         BenchWoodVariant.registerAll();
         // 批量注册街道设施系列变体（长椅03/04、公交站、告示板01、盲道）
         TextureVariantRegistry.registerAll();
+        // 批量注册街道护栏 / 路障 / 隔离设施批次（24 个方块：基础 + 纹理变种）
+        StreetGuardrailBlocks.initialize();
     }
 }

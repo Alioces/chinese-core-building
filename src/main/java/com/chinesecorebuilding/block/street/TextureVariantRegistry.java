@@ -87,6 +87,14 @@ public final class TextureVariantRegistry {
     private static final String UTILITY_POLE_VAR = "0";
     /** 所有模型共有的粒子纹理变量名。 */
     private static final String PARTICLE_VAR = "particle";
+    /** 铁马 / 城市护栏 02 / 03 / 钢管挡车器 主模型纹理变量名。 */
+    private static final String GUARDRAIL_MAIN_VAR = "1";
+    /** 指引牌主模型纹理变量名。 */
+    private static final String SIGNBOARD_MAIN_VAR = "2";
+    /** 石墩子主模型纹理变量名。 */
+    private static final String STONE_STUMP_VAR = "3";
+    /** 水马主模型纹理变量名（同时复用为粒子纹理来源）。 */
+    private static final String WATER_SAFETY_MAIN_VAR = "0";
 
     // ==================== 变种列表 ====================
 
@@ -281,6 +289,98 @@ public final class TextureVariantRegistry {
         overrides.put(UTILITY_POLE_VAR, mainTex);
         overrides.put(PARTICLE_VAR, mainTex);
         return overrides;
+    }
+
+    // ==================== 护栏 / 路障 / 隔离设施 系列（街道护栏批次） ====================
+
+    /**
+     * 生成「单主变量 + 粒子变量统一覆盖同一贴图」的覆盖映射。
+     * <p>
+     * 街道护栏批次的大部分模型仅一个主纹理变量，变种只需把该变量与粒子变量
+     * 指向同一张变种贴图，本方法聚合这一通用构造，消除各系列工厂的重复代码。
+     * </p>
+     *
+     * @param mainVar     主纹理变量名（不带 # 前缀，与基础模型 JSON 的 textures 键对应）
+     * @param textureName 变种贴图文件名（不含扩展名，如 {@code "cavalry_yellow"}）
+     * @return 纹理变量名（不带 # 前缀）到贴图路径的覆盖映射
+     */
+    private static Map<String, String> singleTextureOverrides(String mainVar, String textureName) {
+        String mainTex = texturePath(textureName);
+        Map<String, String> overrides = new HashMap<>(2);
+        overrides.put(mainVar, mainTex);
+        overrides.put(PARTICLE_VAR, mainTex);
+        return overrides;
+    }
+
+    /**
+     * 为铁马生成黄色变种的纹理覆盖映射（主变量 {@code "1"}）。
+     *
+     * @return 纹理变量名（不带 # 前缀）到贴图路径的覆盖映射
+     */
+    public static Map<String, String> cavalryYellowOverrides() {
+        return singleTextureOverrides(GUARDRAIL_MAIN_VAR, "cavalry_yellow");
+    }
+
+    /**
+     * 为城市护栏02 生成白色变种的纹理覆盖映射（主变量 {@code "1"}）。
+     *
+     * @return 纹理变量名（不带 # 前缀）到贴图路径的覆盖映射
+     */
+    public static Map<String, String> cityGuardrail02WhiteOverrides() {
+        return singleTextureOverrides(GUARDRAIL_MAIN_VAR, "city_guardrail02_white");
+    }
+
+    /**
+     * 为城市护栏03 生成灰白变种的纹理覆盖映射（主变量 {@code "1"}）。
+     * <p>
+     * 变种贴图文件名为 {@code city_guardrail03_cinerous}（作者未用 *_black 之外的
+     * 常规后缀命名，保持原始文件名不变，仅作为覆盖目标）。
+     * </p>
+     *
+     * @return 纹理变量名（不带 # 前缀）到贴图路径的覆盖映射
+     */
+    public static Map<String, String> cityGuardrail03CinerousOverrides() {
+        return singleTextureOverrides(GUARDRAIL_MAIN_VAR, "city_guardrail03_cinerous");
+    }
+
+    /**
+     * 为钢管挡车器生成黄色变种的纹理覆盖映射（主变量 {@code "1"}）。
+     *
+     * @return 纹理变量名（不带 # 前缀）到贴图路径的覆盖映射
+     */
+    public static Map<String, String> steelPipeCarStopperYellowOverrides() {
+        return singleTextureOverrides(GUARDRAIL_MAIN_VAR, "steel_pipe_car_stopper_yellow");
+    }
+
+    /**
+     * 为水马生成黄色变种的纹理覆盖映射（主变量 {@code "0"}）。
+     *
+     * @return 纹理变量名（不带 # 前缀）到贴图路径的覆盖映射
+     */
+    public static Map<String, String> waterSafetyBarriersYellowOverrides() {
+        return singleTextureOverrides(WATER_SAFETY_MAIN_VAR, "water_safety_barriers_yellow");
+    }
+
+    /**
+     * 为石墩子生成 02 变种的纹理覆盖映射（主变量 {@code "3"}）。
+     * <p>
+     * 基础块默认使用 {@code stone_stump01} 贴图，本方法覆盖到深色石材
+     * {@code stone_stump02}。
+     * </p>
+     *
+     * @return 纹理变量名（不带 # 前缀）到贴图路径的覆盖映射
+     */
+    public static Map<String, String> stoneStump02Overrides() {
+        return singleTextureOverrides(STONE_STUMP_VAR, "stone_stump02");
+    }
+
+    /**
+     * 为指引牌生成黄色面板变种的纹理覆盖映射（主变量 {@code "2"}）。
+     *
+     * @return 纹理变量名（不带 # 前缀）到贴图路径的覆盖映射
+     */
+    public static Map<String, String> signboardYellowOverrides() {
+        return singleTextureOverrides(SIGNBOARD_MAIN_VAR, "signboard_yellow");
     }
 
     /**
