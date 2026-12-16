@@ -219,6 +219,8 @@ public class ChineseCoreBuildingGroups {
                         entries.add(StreetGuardrailBlocks.crossing_piles.asItem());
                         entries.add(StreetGuardrailBlocks.water_safety_barriers.asItem());
                         entries.add(StreetGuardrailBlocks.water_safety_barriers_yellow.asItem());
+                        // 街道护栏批次：升降柱类（多状态交互）
+                        entries.add(StreetGuardrailBlocks.bollard.asItem());
                         // 街道护栏批次：其他街道设施
                         entries.add(StreetGuardrailBlocks.stone_stump.asItem());
                         entries.add(StreetGuardrailBlocks.stone_stump_02.asItem());

@@ -19,6 +19,7 @@ import net.minecraft.util.Identifier;
  *     <li><b>护栏类</b>：铁马、城市护栏 01/02/03、施工围挡、拒马护栏</li>
  *     <li><b>路障类</b>：路障 01/02/03、防撞桶、钢管挡车器</li>
  *     <li><b>隔离设施类</b>：道口桩、水马</li>
+ *     <li><b>升降柱类</b>：升降柱（多状态交互，空手右键切换升/降，模型变体随状态切换）</li>
  *     <li><b>其他街道设施</b>：石墩子、指引牌、减速带、停车检查</li>
  * </ul>
  * 所有方块统一复用 {@link StreetFurnitureBlock} + 对应模型 JSON，
@@ -96,6 +97,11 @@ public final class StreetGuardrailBlocks {
     /** 水马（黄色变种）。 */
     public static final Block water_safety_barriers_yellow = register("water_safety_barriers_yellow",
             new StreetFurnitureBlock(SETTINGS, TextureVariantRegistry.waterSafetyBarriersYellowOverrides()));
+
+    // ==================== 升降柱类（多状态交互） ====================
+
+    /** 升降柱（可升降式路障柱，空手右键切换升/降状态，模型变体随状态切换）。 */
+    public static final Block bollard = register("bollard", new BollardBlock(SETTINGS));
 
     // ==================== 其他街道设施 ====================
 

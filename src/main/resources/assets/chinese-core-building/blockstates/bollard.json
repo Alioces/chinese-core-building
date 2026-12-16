@@ -1,0 +1,6 @@
+{
+  "multipart": [
+    { "when": { "state": "down" }, "apply": { "model": "chinese-core-building:block/bollard_down" } },
+    { "when": { "state": "up"   }, "apply": { "model": "chinese-core-building:block/bollard_up" } }
+  ]
+}
